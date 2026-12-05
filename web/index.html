@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MGU 데모</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<main id="main">
+  <!-- how the page shows the car: from the driver's seat (the windscreen, the dashboard, the console) or set out -->
+  <div class="cap" id="viewbar"><b>보기</b><div class="seg2" id="viewSeg"></div><b class="vbHideT">표시</b><div class="seg2" id="hideSeg" title="누르면 그 화면을 숨기고, 다시 누르면 보입니다 (앱은 계속 돌아갑니다)"></div><span class="sp"></span><span id="vbTools"></span></div>
+  <!-- the car as it sits: the HUD and the centre display above, the cluster and the driver's seat below -->
+  <div id="grid">
+    <svg id="sceneBg" viewBox="0 0 1600 1000" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="scSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05080e"/><stop offset=".55" stop-color="#101a29"/><stop offset="1" stop-color="#1c2533"/></linearGradient>
+        <linearGradient id="scRoad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1e25"/><stop offset="1" stop-color="#0c0e11"/></linearGradient>
+        <linearGradient id="scDash" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23272e"/><stop offset=".08" stop-color="#191c21"/><stop offset="1" stop-color="#0b0c0e"/></linearGradient>
+        <linearGradient id="scStack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16191d"/><stop offset="1" stop-color="#0e1013"/></linearGradient>
+        <linearGradient id="scTrim" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a2f36"/><stop offset=".5" stop-color="#8d949e"/><stop offset="1" stop-color="#2a2f36"/></linearGradient>
+        <radialGradient id="scGlow" cx="50%" cy="100%" r="60%"><stop offset="0" stop-color="#2a3a52" stop-opacity=".55"/><stop offset="1" stop-color="#2a3a52" stop-opacity="0"/></radialGradient>
+      </defs>
+      <!-- the windscreen: the sky, the road ahead, its lines -->
+      <rect width="1600" height="470" fill="url(#scSky)"/>
+      <rect y="180" width="1600" height="120" fill="url(#scGlow)"/>
+      <path d="M 0 470 L 700 262 L 820 262 L 1600 470 Z" fill="url(#scRoad)"/>
+      <g stroke="#e9edf3" stroke-linecap="round" opacity=".55">
+        <path d="M 756 270 L 752 282 M 744 300 L 736 322 M 722 352 L 706 392 M 684 432 L 668 470" stroke-width="4"/>
+        <path d="M 704 266 L 300 470" stroke-width="3" opacity=".6"/><path d="M 816 266 L 1340 470" stroke-width="3" opacity=".6"/>
+      </g>
+      <!-- the pillars and the roof's edge -->
+      <path d="M 0 0 L 1600 0 L 1600 26 Q 800 52 0 26 Z" fill="#07080a"/>
+      <path d="M 0 0 L 150 0 L 40 470 L 0 470 Z" fill="#0a0b0d"/><path d="M 1600 0 L 1450 0 L 1560 470 L 1600 470 Z" fill="#0a0b0d"/>
+      <!-- the dashboard: the cowl over the cluster, its top across, the stack under the centre display -->
+      <path d="M 0 470 L 40 440 Q 120 404 170 372 Q 480 318 790 372 Q 830 390 860 420 L 1600 410 L 1600 1000 L 0 1000 Z" fill="url(#scDash)"/>
+      <path d="M 170 372 Q 480 318 790 372" fill="none" stroke="#2f343c" stroke-width="2"/>
+      <path d="M 120 660 Q 480 690 860 660" fill="none" stroke="url(#scTrim)" stroke-width="3" opacity=".7"/>
+      <path d="M 860 600 L 1480 600 L 1520 1000 L 840 1000 Z" fill="url(#scStack)" stroke="#262a31"/>
+      <!-- the vents under the centre display, and one at each end -->
+      <g fill="#07080a" stroke="#30353d" stroke-width="2">
+        <rect x="930" y="612" width="200" height="44" rx="10"/><rect x="1210" y="612" width="200" height="44" rx="10"/>
+        <rect x="30" y="560" width="110" height="46" rx="12"/><rect x="1480" y="560" width="96" height="46" rx="12"/>
+      </g>
+      <g stroke="#3a4048" stroke-width="2"><path d="M 940 627 H 1120 M 940 641 H 1120 M 1220 627 H 1400 M 1220 641 H 1400"/></g>
+      <!-- the footwell -->
+      <path d="M 0 760 Q 120 740 240 760 L 260 1000 L 0 1000 Z" fill="#060708"/>
+    </svg>
+    <div class="cell" id="cHud">
+      <div class="cap" id="capHud"><b>HUD</b><span>800×480 · 앞유리에 비치는 화면</span></div>
+      <div id="hudBox">
+        <!-- the HUD's own picture (hud.js), the apps' HUD layers over it, Waze's place -->
+        <canvas id="hudMock" width="800" height="480"></canvas>
+        <canvas id="hud2d" width="800" height="480"></canvas>
+        <div id="hudMap"><span class="mapLabel">Waze 지도: HUD</span><video muted playsinline autoplay></video></div>
+      </div>
+    </div>
+    <div class="cell" id="cStage">
+    <div class="cap" id="capStage"><b>중앙 디스플레이 (MGU)</b><span id="stageInfo">앱 아이콘을 누르면 열립니다 · 왼쪽 위 집 모양: 앱 목록</span><span class="sp"></span><button id="shot" title="중앙 디스플레이를 1920×720 PNG로 저장">📷 저장</button></div>
+    <div id="stage" tabindex="0" aria-label="중앙 디스플레이, 1920 x 720">
+      <!-- from kit/emu/web/index.html: the HMI around the app's surface, and its app list -->
+      <div id="hmi" aria-hidden="true">
+        <div id="hmi-strip">
+          <div class="hmi-homecell"></div>
+          <svg class="hmi-home" viewBox="0 0 24 24"><path d="M2.5 11.2 12 3.2l9.5 8v.9H19v8.4h-5.2v-6h-3.6v6H5v-8.4H2.5z" fill="currentColor"/></svg>
+          <svg class="hmi-up" viewBox="0 0 24 14"><path d="M3 11.5 12 3.5l9 8" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
+          <div class="hmi-status">
+            <span class="hmi-badge">1</span><span class="hmi-name">DRIVER</span>
+            <svg viewBox="0 0 24 24"><path d="M4 9.5h4l5-4v13l-5-4H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 20c.8-4 3.6-6 7-6s6.2 2 7 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 12.5h8M12 8.5v8" stroke="currentColor" stroke-width="1.6"/></svg>
+            <span id="hmi-clock"></span>
+          </div>
+        </div>
+        <svg class="hmi-back-app" viewBox="0 0 12 24"><path d="M10 3 2.5 12l7.5 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div id="hmi-col">
+          <svg class="hmi-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 12h17M12 3.5c-3 3-3 14 0 17M12 3.5c3 3 3 14 0 17" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+          <svg class="hmi-back" viewBox="0 0 12 24"><path d="M10 3 2.5 12l7.5 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+      </div>
+      <img id="bgimg" alt="" hidden>
+      <img id="soft" alt="" hidden>
+      <canvas id="screen" width="1920" height="720"></canvas>
+      <div id="picker" role="listbox" aria-label="설치된 앱" hidden>
+        <div class="pk-title">설치된 앱</div>
+        <div class="pk-body"><div class="pk-grid"></div></div>
+        <div class="pk-bar"><div class="pk-thumb"></div></div>
+      </div>
+      <div id="overlay" hidden></div>
+      <div id="toast" hidden></div>
+    </div>
+    </div>
+    <div class="cell" id="cCluster">
+    <div class="cap" id="capCluster"><b>계기판</b><span id="clusterInfo"></span><span class="sp"></span>
+      <label class="cv cv2" title="계기판 앱(Layouts · Centre)이 그리는 화면 대신 순정 계기판 모습으로 봅니다 (앱 설정은 그대로)">계기판
+      <select id="clusterSrc"><option value="apps">앱 화면</option><option value="stock">순정</option></select></label>
+    <label class="cv" title="실차처럼: LCD · 테두리, 실차 계기판 유리에서 보이는 모양 (Cluster Layouts의 layout_common.js 실측값)">실차 모습
+        <select id="carView"><option value="off">끔</option><option value="lcd">LCD · 테두리</option><option value="glass">+ 유리 모양</option><option value="guides">+ 유리 · 안내선</option></select></label>
+      <button id="shotCluster" title="계기판을 1920×720 PNG로 저장">📷 저장</button></div>
+    <!-- the cluster's housing: its fixed chamber lights on each side of the screen -->
+    <div id="kombi">
+    <div class="chamber" id="chamberL" aria-label="계기판 왼쪽 경고등"></div>
+    <div id="cluster" class="car" aria-label="계기판, 1920 x 720">
+      <canvas id="mock" class="full" width="1920" height="720"></canvas>
+      <div id="map"><span class="mapLabel">지도 자리 (Waze)</span><video muted playsinline autoplay></video></div>
+      <!-- (the KOMBI's own bottom strip: under the apps' layers, as on the car - their "BMW 하단바 꺼짐" covers it, all but the gear) -->
+      <div id="strip" title="순정 하단 줄: 계기판이 직접 그리는 영역 (모형). 계기판 앱의 레이어 아래에 있습니다">
+        <span id="sRange" style="left:8.2%"><b>520</b> <span class="dim" style="position:static;transform:none">km</span></span>
+        <span id="sTime" style="left:20.6%">--:--</span>
+        <span id="sPlace" style="left:44.8%" class="dim">서울특별시 중구 세종대로</span>
+        <span id="sMode" style="right:28.3%">COMFORT</span>
+        <span id="sGear" style="left:72.1%;width:4.1%;text-align:center">P</span>
+        <span id="sTemp" style="left:84.4%">+20.0°C</span>
+      </div>
+      <canvas id="glPanel" class="full" width="1920" height="720"></canvas>
+      <canvas id="glMap" width="1088" height="480"></canvas>
+      <!-- (the stock cluster's frames and readings: over the map, as the car's) -->
+      <canvas id="mockTop" class="full" width="1920" height="720"></canvas>
+      <canvas id="ovl" class="full" width="1920" height="720"></canvas>
+      <svg id="turnL" class="turn" viewBox="0 0 40 32"><path d="M2 16 18 2v8h20v12H18v8z"/></svg>
+      <svg id="turnR" class="turn" viewBox="0 0 40 32"><path d="M38 16 22 2v8H2v12h20v8z"/></svg>
+      <div class="lcd"></div>
+      <div class="glass"></div>
+      <!-- (over the LCD look: the cowl and the corners are not the screen) -->
+      <svg id="glassView" class="full" viewBox="0 0 1920 720" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <!-- (the warning and indicator lights the cluster draws on its screen) -->
+      <svg id="telltaleView" class="full" viewBox="0 0 1920 720" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div id="clusterNote"></div>
+      <pre id="clusterErr"></pre>
+    </div>
+    <div class="chamber" id="chamberR" aria-label="계기판 오른쪽 경고등"></div>
+    </div>
+    </div>
+    <div class="cell" id="cCockpit">
+      <div class="cap" id="capCockpit"><b>운전석</b><span>핸들 · 페달 · 센터 콘솔(기어, iDrive 컨트롤러)</span></div>
+    <div id="cockpit" aria-label="운전석: 핸들, 페달, iDrive 컨트롤러"></div>
+    </div>
+  </div>
+
+  <div id="legend">
+    <span>마우스 = 터치</span>
+    <span><kbd>휠</kbd> <kbd>[</kbd> <kbd>]</kbd> 다이얼 돌리기</span>
+    <span><kbd>Enter</kbd> 누르기</span>
+    <span><kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&rarr;</kbd><kbd>&darr;</kbd> 밀기</span>
+    <span><kbd>Backspace</kbd> 뒤로</span>
+    <span><kbd>H</kbd> 홈(앱 목록)</span>
+  </div>
+</main>
+
+<aside id="panel" aria-label="데모 패널">
+  <div id="topbar">
+    <h1>MGU 데모</h1><span id="ver" class="dim"></span><span class="sp"></span>
+    <span id="conn" class="pill">연결 중</span>
+    <div id="src"></div>
+  </div>
+
+  <section>
+    <h2>차량 <span class="sub">모든 앱과 계기판이 이 값을 받습니다</span></h2>
+    <div class="seg2" id="vehmode"><button data-v="auto">▶ 자동 주행</button><button data-v="manual">✋ 직접 조절</button><span id="phase" class="dim" style="align-self:center;font-size:11px"></span></div>
+    <div class="lbl">차량 종류 <span class="dim" id="kindNote" style="font-size:11px"></span></div><div class="seg2" id="kindSeg"></div>
+    <div class="lbl">기어</div><div class="seg2" id="stageSeg"></div>
+    <div class="lbl">주행 모드</div><div class="seg2" id="modeSeg"></div>
+    <div class="lbl">방향지시등</div><div class="seg2" id="indSeg"></div>
+    <div class="lbl">낮 / 밤 (조도 센서)</div><div class="seg2" id="nightSeg"></div>
+    <div class="lbl">Waze 지도 <span class="dim" style="font-size:11px">Layouts가 정한 지도 자리</span></div><div class="seg2" id="wazeSeg"></div>
+    <div class="lbl">지도 화면 <span class="dim" style="font-size:11px">ChairPlay: 아이폰 CarPlay의 AltScreen 창 (1088×480 권장)</span></div><div class="seg2" id="mapSrcSeg"></div>
+    <div class="row" id="mapPickRow"><button id="mapPick">ChairPlay 창 고르기</button><span id="mapPickNote" class="dim" style="font-size:11px"></span></div>
+    <div class="row"><button id="mapView" title="AK Cluster Layouts: 둥근 계기 두 개 레이아웃의 가운데를 지도(Waze)로, 지도를 계기판에">계기판 가운데를 지도로</button></div>
+    <div id="sliders"></div>
+  </section>
+
+
+  <section>
+    <h2>HUD · 계기판 경고등 <span class="sub">차의 설정과 표시등</span></h2>
+    <div class="lbl">HUD 보기 (차량 설정의 표시 크기)</div><div class="seg2" id="hudSizeSeg"></div>
+    <div class="lbl">제한 속도 (표지판)</div><div class="seg2" id="limitSeg"></div>
+    <div class="lbl">길 안내 중 <span class="dim" style="font-size:11px">켜면 HUD에 길 이름 · 화살표 · 차로 안내</span></div><div class="seg2" id="guideSeg"></div>
+    <div class="lbl">경고등 · 표시등 <span class="dim" style="font-size:11px">누르면 켜짐 · <i>연동</i>은 차량 값으로도 켜짐</span></div>
+    <div class="row"><button id="ttAll" title="계기판의 전구 점검처럼 모두 켭니다">모두 켜기</button><button id="ttNone">모두 끄기</button></div>
+    <div id="ttList"></div>
+  </section>
+
+  <section>
+    <h2>ADAS · 전방 카메라 <span class="sub">차 · 오토바이 · 사람이 어디 있는지</span></h2>
+    <div class="dim" style="font-size:11px">차의 전방 카메라 신호로 보냅니다. 계기판 AK Cluster Layouts의 ADAS 테마가 어떻게 인식하는지 봅니다.</div>
+    <div class="seg2" id="adasModeSeg"></div>
+    <canvas id="adasMap" width="300" height="380" title="위에서 본 도로: 가운데가 내 차선, 아래가 내 차. 직접 배치에서는 눌러 고르고 끌어 옮깁니다"></canvas>
+    <div id="adasPick">
+      <div class="seg2" id="adasAdd"></div>
+      <div class="lbl"><span id="adasSel" class="dim" style="font-size:11px"></span></div>
+      <div class="seg2" id="adasMoveSeg"></div>
+      <div class="row"><button id="adasDel">지우기</button><button id="adasClear">모두 지우기</button><button id="adasReset" title="처음 놓인 다섯 개로">처음대로</button></div>
+    </div>
+    <div class="lbl">신호등 (앞)</div><div class="seg2" id="adasLightSeg"></div>
+    <div class="lbl">좌회전 화살표 <span class="dim" style="font-size:11px">빨강 · 노랑 · 초록과 함께 켜짐 (4구 신호등)</span></div><div class="seg2" id="adasArrowSeg"></div>
+    <div class="lbl">차선 (전방 카메라) <span class="dim" style="font-size:11px">ADAS 테마의 도로 모양 · 차선 변경</span></div><div class="seg2" id="adasLanesSeg"></div>
+    <div class="lbl"><b>주행 보조</b> <span class="dim" style="font-size:11px">HUD에 앞차 · 차선 · 설정 속도, Layouts ADAS 테마의 핸들 표시</span></div>
+    <div class="lbl">크루즈 설정 속도</div><div class="seg2" id="assistSeg"></div>
+    <div class="lbl">조향 보조 <span class="dim" style="font-size:11px">켜면 크루즈도 켜짐</span></div><div class="seg2" id="adasStwSeg"></div>
+    <div class="row"><button id="adasView" title="AK Cluster Layouts: 레이아웃 ADAS, 설정 > ADAS 카메라 켬, 계기판에 표시">계기판을 ADAS 테마로</button></div>
+  </section>
+
+  <section>
+    <h2>도로 · 표지판 <span class="sub">카메라 표지판 · 공공데이터</span></h2>
+    <div class="dim" style="font-size:11px">누르면 차가 그 표지판을 지나는 것처럼 전방 카메라 신호를 한 번 보냅니다. 계기판(AK Cluster Layouts, ID8)과 HUD(AK HUD Info)가 받습니다.</div>
+    <div class="btns" id="roadSigns"></div>
+    <div id="roadMany"><div class="lbl"><span id="roadPick" class="dim" style="font-size:11px"></span></div>
+      <div class="row"><button id="roadSendMany" disabled>함께 보내기</button><button id="roadClearMany">고른 것 지우기</button></div></div>
+    <div class="lbl"><span id="roadLast" class="dim" style="font-size:11px"></span></div>
+    <details class="sub" id="roadMore">
+      <summary>자세히: 표지판 위치 · 거리 · 여러 장 · 자동 순환 <span id="roadMoreNow" class="dim"></span></summary>
+      <div class="lbl">표지판 위치</div><div class="seg2" id="roadSideSeg"></div>
+      <div class="lbl">앞으로 거리</div><div class="seg2" id="roadXSeg"></div>
+      <div class="lbl">고르는 방법 <span class="dim" style="font-size:11px">여러 장: 한 번에 같이 읽힌 것처럼 (HUD 3장, 계기판 2장까지 보임)</span></div><div class="seg2" id="roadMultiSeg"></div>
+      <div class="lbl">자동 순환 <span class="dim" style="font-size:11px">방지턱 · 횡단보도 · 옆길 진입금지 · 주정차 금지(정차 때만) …</span></div><div class="seg2" id="roadAutoSeg"></div>
+    </details>
+    <div class="lbl">공공데이터 주행 <span class="dim" style="font-size:11px">목록의 한 곳을 600 m 앞에서 지나갑니다 (차 속도로, 반복)</span></div><div class="seg2" id="roadDriveSeg"></div>
+    <div class="lbl"><span id="roadDrive" class="dim" style="font-size:11px"></span></div>
+    <div class="lbl">길 안내 경로의 과속카메라 <span class="dim" style="font-size:11px">BMW 순정 길 안내처럼 (900 m 앞부터, 반복) · 공공데이터보다 먼저 씀</span></div><div class="seg2" id="roadRouteSeg"></div>
+    <div class="lbl"><span id="roadRoute" class="dim" style="font-size:11px"></span></div>
+    <div class="row"><button id="roadView" title="AK Cluster Layouts: 레이아웃 KO 1, 속도 표지판 · 주정차 금지 표지판 켬 / AK Cluster ID8: 속도 표지판 켬 / AK HUD Info: 과속카메라 · 도로 표지판 · 신호등과 그 남은 거리 켬">계기판 KO 1 + HUD 남은 거리 표시</button></div>
+  </section>
+
+  <section>
+    <h2>앱 <span id="status" class="pill">대기</span></h2>
+    <div class="row"><span id="appname" class="dim">앱을 고르세요</span><span id="version" class="dim"></span></div>
+    <div class="row">
+      <button data-hmi="home" title="HOME: 앱 목록">홈</button><button data-hmi="back" title="BACK">뒤로</button>
+      <button id="restart" title="다시 빌드하고 다시 시작">다시 빌드</button>
+    </div>
+    <div id="hmiMenu" hidden><div class="lbl">HMI 메뉴 <span class="dim" style="font-size:11px">차의 HMI가 그리는 화면이라 데모에는 안 보입니다: 여기서 고르세요</span></div>
+      <div id="hmibtns" class="btns"></div></div>
+    <pre id="builderr" hidden></pre>
+  </section>
+
+  <section>
+    <h2>앱 설정 <span class="sub">차에서 바꾸는 것과 같습니다</span></h2>
+    <form id="settings" onsubmit="return false"><div class="dim">앱을 열면 그 앱의 설정이 여기 나옵니다.</div></form>
+  </section>
+
+  <section>
+    <h2>시동과 함께 켜지는 앱 <span class="sub">항상 실행</span></h2>
+    <div id="bglist"></div>
+  </section>
+
+  <section class="grow">
+    <h2>로그 <button id="clearlog" class="small">지우기</button></h2>
+    <pre id="log"></pre>
+  </section>
+</aside>
+<script type="module" src="demo.js"></script>
+</body>
+</html>

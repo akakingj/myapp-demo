@@ -1,0 +1,7 @@
+# the demo on this computer (each app's settings, the shared /dev/shm files, staged apps)
+.data/
+# the launcher's own when run from here: the code it fetched, the demo's data, your choices, a GitHub token
+launcher/src/
+launcher/data/
+demo_repos.txt
+github_token.txt
