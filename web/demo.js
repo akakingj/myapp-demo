@@ -104,6 +104,8 @@ function onText(m) {
     $('#src').textContent = (m.sources || []).map((s) => s.name + ': ' + (s.missing ? '없음' : (s.branch || '?') + ' ' + (s.commit || '') + (s.date ? ' (' + s.date + ')' : ''))).join('\n') + (m.python ? '' : '\nPython 3 없음: idrive7-apps 앱은 빌드할 수 없습니다');
     if (m.cluster) { geoNow = m.cluster; Cluster.geo(m.cluster); }
     buildPicker(m.apps, S.titles);
+    // (1.24.1) what serves one app only: shown while that app is there (data-needs: its ids, any of them)
+    document.querySelectorAll('[data-needs]').forEach((e) => { e.hidden = !e.dataset.needs.split(/\s+/).some((id) => (m.apps || []).indexOf(id) >= 0); });
     if (m.bg) { const b = $('#bgimg'); b.src = '/bg?' + Date.now(); b.hidden = false; }
     $('#log').replaceChildren();
     break;
