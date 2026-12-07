@@ -58,6 +58,8 @@ body.short[data-dock="bottom"] #legend { display: none; }      /* (under 420 px 
 .pk-tile span { font-size: calc(var(--u) * 29); line-height: 1.15; text-align: center; max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .pk-tile.focus { background: #ffffff12; box-shadow: inset 0 0 0 calc(var(--u) * 3) #f2f2f2; }
 .pk-tile.busy { opacity: .55; }
+.pk-tile.lift { opacity: .25; box-shadow: inset 0 0 0 calc(var(--u) * 3) #ffffff55; background: none; }   /* (1.24.0) the place a held tile will go */
+.pk-ghost { position: absolute; margin: 0; z-index: 5; pointer-events: none; background: #ffffff1f; box-shadow: 0 calc(var(--u) * 10) calc(var(--u) * 30) #000c, inset 0 0 0 calc(var(--u) * 3) #f2f2f2; transform: scale(1.08); }
 .pk-bar { position: absolute; right: calc(var(--u) * 40); top: calc(var(--u) * 100); bottom: calc(var(--u) * 30); width: calc(var(--u) * 4); pointer-events: none; }
 .pk-thumb { position: absolute; left: 0; width: 100%; background: #d9d9d9; border-radius: calc(var(--u) * 2); }
 #bgimg { inset: 0; width: 100%; height: 100%; object-fit: cover; }

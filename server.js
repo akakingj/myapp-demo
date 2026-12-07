@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.24.1';
+const DEMO_VERSION = '1.25.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -327,8 +327,18 @@ server.on('upgrade', (req, sock, head) => {
     if (App.soft) ws.send({ t: 'soft', png: App.soft });
     replay(ws);
 });
+// (1.24.0) the order of the app picker's tiles as the user has dragged them (data/app-order.json); none: the car's order
+const ORDER_FILE = path.join(DATA, 'app-order.json');
+let appOrder = null;
+try { const o = JSON.parse(fs.readFileSync(ORDER_FILE, 'utf8')); if (Array.isArray(o) && o.every((x) => typeof x === 'string')) appOrder = o; } catch (e) { /* the car's order */ }
+function setOrder(ids) {
+    const ok = Array.isArray(ids) && ids.length > 0 && ids.length <= 300 && ids.every((x) => typeof x === 'string' && x.length > 0 && x.length < 100);
+    appOrder = ok ? Array.from(new Set(ids)) : null;
+    try { if (appOrder) fs.writeFileSync(ORDER_FILE, JSON.stringify(appOrder)); else fs.rmSync(ORDER_FILE, { force: true }); } catch (e) { /* not kept */ }
+    toPages({ t: 'order', ids: appOrder });
+}
 function hello() {
-    return { t: 'hello', apps: listApps(), titles: appTitles(), auto: listApps().filter((id) => REG[id].auto), repo: listApps().reduce((o, id) => { o[id] = REG[id].repo; return o; }, {}),
+    return { t: 'hello', apps: listApps(), titles: appTitles(), order: appOrder, auto: listApps().filter((id) => REG[id].auto), repo: listApps().reduce((o, id) => { o[id] = REG[id].repo; return o; }, {}),
         app: appId, bg: !!BG, touch: Touch.on, demo: DEMO_VERSION, cluster: clusterGeometry(), sources: sourcesInfo(), python: !!PY };
 }
 /** what each repository is (the launcher writes .demo-source.json: branch and commit) */
@@ -731,6 +741,7 @@ function onPage(ws, m) {
     // another app (its tile in the app list): opened when it has started
     case 'app': if (REG[m.id] && m.id !== appId) { appId = m.id; App.openNext = true; build(); } else if (m.id === appId && !App.child && !App.building) { App.openNext = true; build(); } break;
     case 'restart': if (appId) build(); break;
+    case 'order': setOrder(m.ids); break;
     // the car (demo/preload.js gives it to every app): the automatic drive or the panel's values
     case 'vehmode': Veh.mode = m.mode === 'manual' ? 'manual' : 'auto'; if (Veh.mode === 'auto') Veh.auto = { phase: 'idle', t: 0 }; toPages(vehMsg()); break;
     case 'vehset':

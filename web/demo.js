@@ -50,7 +50,7 @@ try { gfxMod = await import('./gfx/mgu-gfx.js'); await newGfx(null); } catch (e)
 /* ---------------- WebSocket ---------------- */
 let ws = null;
 const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
-const S = { app: null, spec: null, values: {}, stack: [], closed: true, status: 'connecting', conn: { on: false }, focus: null, titles: {}, auto: [] };
+const S = { apps: [], order: null, app: null, spec: null, values: {}, stack: [], closed: true, status: 'connecting', conn: { on: false }, focus: null, titles: {}, auto: [] };
 // what arrived from the app (for the stats and "renderer not built")
 const rx = { frames: 0, msgs: 0, bytes: 0, types: {}, sawFrame: false, feedErr: null };
 const NAMES = { 1: 'HELLO', 2: 'PLACE', 3: 'SHOW', 4: 'ATLAS', 5: 'RAMP', 6: 'LAYER', 7: 'FRAME', 8: 'DROP_LAYER', 9: 'IMAGE/CLAIM', 10: 'GRAB/IMAGE', 11: 'DROP_IMAGE', 12: 'FPS', 13: 'VIDEO', 14: 'DROP_VIDEO',
@@ -103,12 +103,14 @@ function onText(m) {
     $('#ver').textContent = 'v' + m.demo;
     $('#src').textContent = (m.sources || []).map((s) => s.name + ': ' + (s.missing ? '없음' : (s.branch || '?') + ' ' + (s.commit || '') + (s.date ? ' (' + s.date + ')' : ''))).join('\n') + (m.python ? '' : '\nPython 3 없음: idrive7-apps 앱은 빌드할 수 없습니다');
     if (m.cluster) { geoNow = m.cluster; Cluster.geo(m.cluster); }
-    buildPicker(m.apps, S.titles);
+    S.apps = m.apps || []; S.order = Array.isArray(m.order) ? m.order : null;
+    buildPicker(S.apps, S.titles);
     // (1.24.1) what serves one app only: shown while that app is there (data-needs: its ids, any of them)
     document.querySelectorAll('[data-needs]').forEach((e) => { e.hidden = !e.dataset.needs.split(/\s+/).some((id) => (m.apps || []).indexOf(id) >= 0); });
     if (m.bg) { const b = $('#bgimg'); b.src = '/bg?' + Date.now(); b.hidden = false; }
     $('#log').replaceChildren();
     break;
+  case 'order': S.order = Array.isArray(m.ids) ? m.ids : null; buildPicker(S.apps, S.titles); break;
   case 'spec': S.spec = m.spec; S.values = m.values || {}; S.app = m.spec.id; P.busy = null; picker(); buildSettings(); renderHmi(); $('#appname').textContent = m.spec.title; $('#version').textContent = m.spec.version; break;
   case 'settings': S.values = m.values; syncSettings(); break;
   case 'status': setStatus(m.s, m.text, m.app); break;
@@ -907,14 +909,19 @@ $('#clearlog').onclick = () => $('#log').replaceChildren();
 const ORDER = ['car_profile', 'akakingj_cluster_layouts', 'akakingj_cluster_centre', 'akakingj_cluster_info', 'brake_test', 'warmup', 'service', 'redline', 'gforce', 'ak_water_cup', 'ak_air_flow', 'edrive', 'dyno', 'dtc_scanner', 'draggy', 'doom', 'car_vitals'];
 const PK = { cols: 5, row: 236, padTop: 18, padBottom: 30, view: 640, track: 590 };   // (emu.css: grid rows, padding, .pk-body / .pk-bar height)
 const P = { tiles: [], focus: 0, scroll: 0, busy: null, shown: false };
+// (1.24.0) the user's order (a tile held and dragged; kept in the demo's data): its apps first, new ones after in the car's order
 function buildPicker(apps, titles) {
-  const ids = ORDER.filter((k) => apps.includes(k)).concat(apps.filter((a) => !ORDER.includes(a)));
+  const car = ORDER.filter((k) => apps.includes(k)).concat(apps.filter((a) => !ORDER.includes(a)));
+  const ids = S.order ? S.order.filter((k) => apps.includes(k)).concat(car.filter((a) => !S.order.includes(a))) : car;
+  const was = P.tiles[P.focus] && P.tiles[P.focus].id;
   P.tiles = ids.map((id) => ({ id, title: titles[id] || id }));
   $('.pk-grid').replaceChildren(...P.tiles.map((t, i) => {
     const icon = el('img', { src: '/icon/' + encodeURIComponent(t.id) + '.png', alt: '', draggable: false });
     t.el = el('div', { className: 'pk-tile', role: 'option', 'aria-label': t.title, 'data-i': i }, icon, el('span', { textContent: t.title }));
     return t.el;
   }));
+  if (was && P.shown) { const i = P.tiles.findIndex((t) => t.id === was); if (i >= 0) pickFocus(i); }
+  $('#orderReset').disabled = !S.order;
   picker();
 }
 /** show or hide the picker for S.closed; on showing, the focus goes to the current app's tile */
@@ -959,26 +966,83 @@ function pickOpen(i) {
   send({ t: 'app', id: t.id });
 }
 // touch: a tap opens, a drag scrolls (in screen px: the stage's CSS size maps back to 1920 wide)
+// (1.24.0) a tile held (0.5 s, not moved) lifts: dragged, it takes the place of the tile under it; near the top or the
+// bottom the list scrolls. Let go: the order is sent to the server, which keeps it (data/app-order.json)
 {
   const body = $('.pk-body');
+  const HOLD = 500, EDGE = 90;
   let d = null;
+  const pos = (e) => { const r = body.getBoundingClientRect(); return { x: (e.clientX - r.left) * d.k, y: (e.clientY - r.top) * d.k }; };
+  function lift() {
+    const t = P.tiles[d.i];
+    if (!t) return;
+    d.lift = true; d.moved = false;
+    pickFocus(d.i);
+    const r = t.el.getBoundingClientRect(), b = body.getBoundingClientRect(), p = pos(d.last);
+    d.gx = p.x - (r.left - b.left) * d.k; d.gy = p.y - (r.top - b.top) * d.k;    // (where in the tile it was taken)
+    d.ghost = t.el.cloneNode(true);
+    d.ghost.className = 'pk-tile pk-ghost';
+    d.ghost.style.width = `calc(var(--u) * ${r.width * d.k})`; d.ghost.style.height = `calc(var(--u) * ${r.height * d.k})`;
+    body.appendChild(d.ghost);
+    t.el.classList.add('lift');
+    follow();
+    d.edge = setInterval(edge, 30);
+  }
+  function follow() {
+    const p = pos(d.last);
+    d.ghost.style.left = `calc(var(--u) * ${p.x - d.gx})`; d.ghost.style.top = `calc(var(--u) * ${p.y - d.gy})`;
+    // the place: the tile whose middle is nearest the pointer
+    let best = -1, bd = Infinity;
+    P.tiles.forEach((t, k) => { const r = t.el.getBoundingClientRect(), dx = r.left + r.width / 2 - d.last.clientX, dy = r.top + r.height / 2 - d.last.clientY, q = dx * dx + dy * dy; if (q < bd) { bd = q; best = k; } });
+    if (best < 0 || best === d.i) return;
+    const [t] = P.tiles.splice(d.i, 1);
+    P.tiles.splice(best, 0, t);
+    const grid = $('.pk-grid'), after = P.tiles[best + 1];
+    grid.insertBefore(t.el, after ? after.el : null);
+    P.tiles.forEach((x, k) => { x.el.dataset.i = k; });
+    d.i = best; d.moved = true;
+    pickFocus(best);
+  }
+  function edge() {
+    if (!d || !d.lift) return;
+    const y = pos(d.last).y;
+    const v = y < EDGE ? -(EDGE - y) / 4 : y > PK.view - EDGE ? (y - PK.view + EDGE) / 4 : 0;
+    if (v) { pickScroll(P.scroll + Math.max(-24, Math.min(24, v))); follow(); }
+  }
+  function drop() {
+    clearInterval(d.edge);
+    if (d.ghost) d.ghost.remove();
+    P.tiles.forEach((t) => t.el.classList.remove('lift'));
+    if (d.moved) { S.order = P.tiles.map((t) => t.id); $('#orderReset').disabled = false; send({ t: 'order', ids: S.order }); }
+  }
   body.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     try { body.setPointerCapture(e.pointerId); } catch (x) { /* gone */ }
     stage.focus({ preventScroll: true });           // (the keys drive the picker from here on)
     const tile = e.target.closest('.pk-tile');
-    d = { id: e.pointerId, y: e.clientY, s: P.scroll, k: W / stage.getBoundingClientRect().width, i: tile ? Number(tile.dataset.i) : -1, drag: false };
+    d = { id: e.pointerId, y: e.clientY, s: P.scroll, k: W / stage.getBoundingClientRect().width, i: tile ? Number(tile.dataset.i) : -1, drag: false, lift: false, last: e };
+    if (tile) { const me = d; d.hold = setTimeout(() => { if (d === me && !d.drag) lift(); }, HOLD); }
   });
   body.addEventListener('pointermove', (e) => {
     if (!d || d.id !== e.pointerId) return;
+    d.last = e;
+    if (d.lift) { follow(); return; }
     const dy = (e.clientY - d.y) * d.k;
-    if (!d.drag && Math.abs(dy) > 14) d.drag = true;
+    if (!d.drag && Math.abs(dy) > 14) { d.drag = true; clearTimeout(d.hold); }
     if (d.drag) pickScroll(d.s - dy);
   });
-  const end = (e) => { if (!d || d.id !== e.pointerId) return; const x = d; d = null; if (e.type === 'pointerup' && !x.drag && x.i >= 0) pickOpen(x.i); };
+  const end = (e) => {
+    if (!d || d.id !== e.pointerId) return;
+    const x = d; clearTimeout(x.hold);
+    if (x.lift) { drop(); d = null; return; }
+    d = null;
+    if (e.type === 'pointerup' && !x.drag && x.i >= 0) pickOpen(x.i);
+  };
   body.addEventListener('pointerup', end);
   body.addEventListener('pointercancel', end);
+  body.addEventListener('contextmenu', (e) => e.preventDefault());   // (a long touch: no menu)
 }
+$('#orderReset').onclick = () => send({ t: 'order', ids: null });
 
 /* ---------------- layout: the cluster over the centre display, both 1920 x 720, as large as fit; the panel at the right ---------------- */
 /** the page as the car sits: two columns of the same width, the HUD over the cluster (left), the centre display over
