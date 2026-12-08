@@ -217,6 +217,7 @@ styles=none
   - 소켓 주소는 환경 변수 `TURNVIEW_CTL`로 앱에 알려 줍니다.
   - 상태(`settings.enabled`, `status.camera`, `route`, `maneuver`)를 보내고, `{"op":"set","settings":{"enabled":…}}`를 받습니다.
 - 앱이 턴뷰를 켜면 지도 자리가 저절로 **턴뷰 카메라**가 되고, 패널에 그렇다고 뜹니다. 앱이 끄면 고른 그림으로 돌아갑니다.
+- 앱 쪽은 접속할 때마다 상태 한 줄을 읽고 바로 끊는 방식이면 됩니다(실제 Turn View는 연결된 클라이언트가 없을 때만 카메라를 켭니다). 소켓 주소는 `process.env.TURNVIEW_CTL`을 먼저 읽게 하세요.
 - `maneuver`에는 다음 회전(오른쪽 90°, 거리 "300 m")이 들어 있습니다. 회전 카드를 그리는 앱은 이 값을 씁니다.
 
 ### 지도 (ChairPlay)

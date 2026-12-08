@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.26.0';
+const DEMO_VERSION = '1.26.1';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -1109,7 +1109,7 @@ const Nav = {
 };
 /* (1.25.0) Turn View (IterioDev's car app: on the car its tool draws the front camera in the cluster's map slot) as its
    control socket answers: the state pushed on each connection, {op:'set', settings:{enabled}} switching it. AK Cluster
-   ID8's "Turn View camera" centre switches it on (and off when it leaves); while on, the pages show the camera's
+   ID8's "Turn View camera" centre and AK Cluster Layouts' Turn View centre (0.96.0, turn_view.js) switch it on (and off when they leave); while on, the pages show the camera's
    picture in the map slot. Off at each start, as on the car */
 const TV = { on: false };
 // (the maneuver's text: the distance to it, as AK Cluster ID8's turn card shows it - its figures' face: digits, small letters)

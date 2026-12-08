@@ -384,7 +384,7 @@ const WAZE = [['off', '안 씀'], ['cluster', '계기판에'], ['hud', 'HUD에']
    again on each page load, as the browser asks.
    (1.25.0) what the map slot holds, drawn by the demo (mapview.js): the phone's map (Waze), the car's own map, Turn View's
    front camera; the car's own map and the camera are the car's, so they show whatever the Waze setting says. While an
-   app has switched Turn View on (AK Cluster ID8's "Turn View camera"), the slot shows the camera, as on the car */
+   app has switched Turn View on (AK Cluster ID8's "Turn View camera", AK Cluster Layouts' Turn View centre), the slot shows the camera, as on the car */
 const MAPSRC = [['mock', 'Waze'], ['stock', '순정 지도'], ['turnview', '턴뷰 카메라'], ['chairplay', 'ChairPlay 창']];
 const MAPKIND = { mock: 'phone', stock: 'own', turnview: 'front' };
 const MAPSRC_KEY = 'mguDemo.mapSrc';
@@ -402,7 +402,7 @@ function mapPicture() {
     el.querySelector('.mapLabel').textContent = eff !== 'chairplay' ? mock : 'ChairPlay 창을 고르세요 (패널 > 지도 화면)';
     if (v.srcObject !== (live ? mapStream : null)) { v.srcObject = live ? mapStream : null; if (live) v.play().catch(() => {}); }
   });
-  $('#mapTvNote').textContent = Car.tv ? '앱이 턴뷰 카메라를 켰습니다 (AK Cluster ID8): 지도 자리에 카메라가 나옵니다' : '';
+  $('#mapTvNote').textContent = Car.tv ? '계기판 앱이 턴뷰 카메라를 켰습니다 (ID8 · Layouts의 턴뷰 가운데): 지도 자리에 카메라가 나옵니다' : '';
   $('#mapPickRow').style.display = mapSrc === 'chairplay' ? '' : 'none';
   $('#mapPick').textContent = mapStream ? 'ChairPlay 창 다시 고르기' : 'ChairPlay 창 고르기';
   $('#mapPickNote').textContent = mapNote;
