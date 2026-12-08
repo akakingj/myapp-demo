@@ -95,11 +95,12 @@ export function makeHud({ $ }) {
     }
   }
   /** v: the car's values; x: the extras (limit, hudSize full | low, guiding: a route guided, assist: the driving assistant's set speed, 0 off); waze: the app's map is on the HUD */
-  function draw(v, x, waze) {
+  function draw(v, x, waze, route) {
     const now = performance.now(), dt = Math.min(1, (now - (S.lastT || now)) / 1000); S.lastT = now;
     const speed = Math.round(Number(v.speed) || 0), low = x.hudSize === 'low', nav = x.guiding === true && !waze, limit = Number(x.limit) || 0;
     // (the turn coming nearer at the car's speed; passed: the next one)
     S.dist -= (Number(v.speed) || 0) / 3.6 * dt; if (S.dist < 0) S.dist = 400;
+    if (route && typeof route.dist === 'number') S.dist = route.dist;      // (1.25.0: the server's, which the map pictures and Turn View show too)
     const H = low ? 264 : 480;
     if (cv.height !== H) cv.height = H;
     c.clearRect(0, 0, 800, H);

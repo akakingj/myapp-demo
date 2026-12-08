@@ -104,7 +104,7 @@
     <div class="chamber" id="chamberL" aria-label="계기판 왼쪽 경고등"></div>
     <div id="cluster" class="car" aria-label="계기판, 1920 x 720">
       <canvas id="mock" class="full" width="1920" height="720"></canvas>
-      <div id="map"><span class="mapLabel">지도 자리 (Waze)</span><video muted playsinline autoplay></video></div>
+      <div id="map"><span class="mapLabel">지도 자리 (Waze)</span><canvas id="mapCv" width="1088" height="480"></canvas><video muted playsinline autoplay></video></div>
       <!-- (the KOMBI's own bottom strip: under the apps' layers, as on the car - their "BMW 하단바 꺼짐" covers it, all but the gear) -->
       <div id="strip" title="순정 하단 줄: 계기판이 직접 그리는 영역 (모형). 계기판 앱의 레이어 아래에 있습니다">
         <span id="sRange" style="left:8.2%"><b>520</b> <span class="dim" style="position:static;transform:none">km</span></span>
@@ -165,7 +165,8 @@
     <div class="lbl">방향지시등</div><div class="seg2" id="indSeg"></div>
     <div class="lbl">낮 / 밤 (조도 센서)</div><div class="seg2" id="nightSeg"></div>
     <div class="lbl">Waze 지도 <span class="dim" style="font-size:11px">Layouts가 정한 지도 자리</span></div><div class="seg2" id="wazeSeg"></div>
-    <div class="lbl">지도 화면 <span class="dim" style="font-size:11px">ChairPlay: 아이폰 CarPlay의 AltScreen 창 (1088×480 권장)</span></div><div class="seg2" id="mapSrcSeg"></div>
+    <div class="lbl">지도 화면 <span class="dim" style="font-size:11px">계기판 지도 자리에 보일 그림 · 순정 지도와 턴뷰는 Waze 설정과 상관없이 나옵니다</span></div><div class="seg2" id="mapSrcSeg"></div>
+    <div class="dim" id="mapTvNote" style="font-size:11px;color:#40c8ff"></div>
     <div class="row" id="mapPickRow"><button id="mapPick">ChairPlay 창 고르기</button><span id="mapPickNote" class="dim" style="font-size:11px"></span></div>
     <div class="row" data-needs="akakingj_cluster_layouts"><button id="mapView" title="AK Cluster Layouts: 둥근 계기 두 개 레이아웃의 가운데를 지도(Waze)로, 지도를 계기판에">계기판 가운데를 지도로</button></div>
     <div id="sliders"></div>

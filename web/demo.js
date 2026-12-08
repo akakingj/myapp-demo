@@ -5,6 +5,7 @@
 import { makeCockpit } from './cockpit.js';
 import { makeLights } from './lights.js';
 import { makeHud } from './hud.js';
+import { makeMapView } from './mapview.js';
 import { makeAdas } from './adas.js';
 import { makeRoad } from './road.js';
 const W = 1920, H = 720;
@@ -380,20 +381,28 @@ const WAZE = [['off', '안 씀'], ['cluster', '계기판에'], ['hud', 'HUD에']
 /* (1.22.0) the map's picture at Waze's place: the demo's stand-in, or ChairPlay's AltScreen window - the iPhone's CarPlay
    map for a car's instrument cluster (github.com/NumberOneBot/ChairPlay, installed apart: none of its code here) - through
    the browser's window sharing (a secure page: http://127.0.0.1 or localhost). The choice is kept; the window is picked
-   again on each page load, as the browser asks. */
-const MAPSRC = [['mock', 'Waze 모형'], ['chairplay', 'ChairPlay 창']];
+   again on each page load, as the browser asks.
+   (1.25.0) what the map slot holds, drawn by the demo (mapview.js): the phone's map (Waze), the car's own map, Turn View's
+   front camera; the car's own map and the camera are the car's, so they show whatever the Waze setting says. While an
+   app has switched Turn View on (AK Cluster ID8's "Turn View camera"), the slot shows the camera, as on the car */
+const MAPSRC = [['mock', 'Waze'], ['stock', '순정 지도'], ['turnview', '턴뷰 카메라'], ['chairplay', 'ChairPlay 창']];
+const MAPKIND = { mock: 'phone', stock: 'own', turnview: 'front' };
 const MAPSRC_KEY = 'mguDemo.mapSrc';
-let mapSrc = (() => { try { return localStorage.getItem(MAPSRC_KEY) === 'chairplay' ? 'chairplay' : 'mock'; } catch (e) { return 'mock'; } })();
+let mapSrc = (() => { try { const v = localStorage.getItem(MAPSRC_KEY); return MAPSRC.some(([k]) => k === v) ? v : 'mock'; } catch (e) { return 'mock'; } })();
 let mapStream = null, mapNote = '';
+const mapEff = () => (Car.tv ? 'turnview' : mapSrc);
+const mapOn = (x) => mapEff() === 'stock' || mapEff() === 'turnview' || x.waze === 'cluster';
 function mapPicture() {
-  const live = mapSrc === 'chairplay' && !!mapStream;
+  const eff = mapEff(), live = eff === 'chairplay' && !!mapStream;
   [['#map', '지도 자리 (Waze)'], ['#hudMap', 'Waze 지도: HUD']].forEach(([sel, mock]) => {
     const el = $(sel), v = el.querySelector('video');
     el.classList.toggle('live', live);
-    if (sel === '#hudMap') el.classList.toggle('cp', mapSrc === 'chairplay');
-    el.querySelector('.mapLabel').textContent = mapSrc === 'mock' ? mock : 'ChairPlay 창을 고르세요 (패널 > 지도 화면)';
+    if (sel === '#map') el.classList.toggle('drawn', !!MAPKIND[eff]);
+    if (sel === '#hudMap') el.classList.toggle('cp', eff === 'chairplay');
+    el.querySelector('.mapLabel').textContent = eff !== 'chairplay' ? mock : 'ChairPlay 창을 고르세요 (패널 > 지도 화면)';
     if (v.srcObject !== (live ? mapStream : null)) { v.srcObject = live ? mapStream : null; if (live) v.play().catch(() => {}); }
   });
+  $('#mapTvNote').textContent = Car.tv ? '앱이 턴뷰 카메라를 켰습니다 (AK Cluster ID8): 지도 자리에 카메라가 나옵니다' : '';
   $('#mapPickRow').style.display = mapSrc === 'chairplay' ? '' : 'none';
   $('#mapPick').textContent = mapStream ? 'ChairPlay 창 다시 고르기' : 'ChairPlay 창 고르기';
   $('#mapPickNote').textContent = mapNote;
@@ -472,6 +481,8 @@ function manualSet(v, keepAuto) {
 }
 Car.update = (m) => {
   Car.mode = m.mode; Car.extra = m.extra || {};
+  Car.nav = m.nav || null; Car.world = m.adas || null;
+  if (Car.tv !== !!m.tv) { Car.tv = !!m.tv; mapPicture(); }
   // (a value being dragged here stays as the hand has it)
   Object.keys(m.v).forEach((k) => { if (!Car.els[k] || document.activeElement !== Car.els[k].r) Car.v[k] = m.v[k]; });
   Car.phase = m.phase; Car.kind = m.kind || 'petrol'; Car.kindFrom = m.kindFrom;
@@ -641,6 +652,7 @@ const Cluster = (() => {
     if (!panelOn) { note.style.display = 'flex'; note.innerHTML = '순정 계기판 (모형)<small>' + (Stock.on ? '계기판 앱의 화면을 숨기고 순정 모습으로 보는 중' : vis.length ? '계기판 앱이 지도 자리 · HUD에만 그리는 중' : 'AK Cluster Layouts · Centre가 꺼져 있습니다 (각 앱 설정의 "계기판에 표시")') + '</small>'; }
     else note.style.display = 'none';
     $('#mock').style.display = $('#mockTop').style.display = panelOn ? 'none' : '';
+    $('#map').classList.toggle('stock', !panelOn);       // (1.25.0: the stock cluster shows the slot's middle 746 of 1088)
     const used = new Set([...px.keys()]);
     Object.values(R).forEach((r) => r && r.forget(used));
     imgCache.forEach((e, k) => { if (!used.has(k)) imgCache.delete(k); });
@@ -858,10 +870,20 @@ function strip() {
   const stockRow = $('#mock').style.display !== 'none';
   $('#sMode').style.visibility = $('#sGear').style.visibility = stockRow ? 'hidden' : '';
   $('#sTemp').textContent = (d.outside >= 0 ? '+' : '') + Number(d.outside).toFixed(1) + '°C';
-  $('#map').style.display = x.waze === 'cluster' ? 'flex' : 'none';
+  $('#map').style.display = mapOn(x) ? 'flex' : 'none';
   $('#hudMap').style.display = x.waze === 'hud' ? 'block' : 'none';
   $('#hudBox').classList.toggle('low', x.hudSize === 'low');
-  if (Hud) Hud.draw(d, x, x.waze === 'hud');
+  if (Hud) Hud.draw(d, x, x.waze === 'hud', Car.nav);
+}
+// (1.25.0) the map slot's drawn picture, about 30 a second while it shows
+let MapView = null, mapDrawn = 0;
+function mapLoop(now) {
+  requestAnimationFrame(mapLoop);
+  if (!MapView || now - mapDrawn < 30) return;
+  mapDrawn = now;
+  const m = $('#map'), kind = m.style.display !== 'none' ? MAPKIND[mapEff()] : null;
+  const r = m.getBoundingClientRect(), cr = $('#cluster').getBoundingClientRect();
+  MapView.draw(kind && r.width > 0 ? kind : null, r.width * 1920 / (cr.width || 1), r.height * 720 / (cr.height || 1));
 }
 /** the strip's readings into a 1920 x 720 picture (the cluster's PNG), where the page shows them */
 function stripTo(g) {
@@ -880,9 +902,16 @@ function stripTo(g) {
 $('#shotCluster').onclick = () => {
   const out = el('canvas', { width: 1920, height: 720 }), g = out.getContext('2d');
   g.fillStyle = '#000'; g.fillRect(0, 0, 1920, 720);
-  ['#mock', '#strip', '#glPanel', '#mockTop', '#ovl'].forEach((s) => {
+  ['#mock', '#map', '#strip', '#glPanel', '#mockTop', '#ovl'].forEach((s) => {
     const c = $(s);
     if (s === '#strip') { stripTo(g); return; }
+    if (s === '#map') {      // (1.25.0) the map slot's picture: the demo's drawing, or ChairPlay's window
+      if (c.style.display === 'none' || c.style.visibility === 'hidden') return;
+      const r = c.getBoundingClientRect(), cr = $('#cluster').getBoundingClientRect(), v = c.querySelector('video');
+      const src = c.classList.contains('live') ? v : c.classList.contains('drawn') ? $('#mapCv') : null;
+      if (src) { try { g.drawImage(src, (r.left - cr.left) * 1920 / cr.width, (r.top - cr.top) * 720 / cr.height, r.width * 1920 / cr.width, r.height * 720 / cr.height); } catch (e) { /* not ready */ } }
+      return;
+    }
     if (c.style.display !== 'none') g.drawImage(c, 0, 0);
   });
   const m = $('#glMap'), r = m.getBoundingClientRect(), cr = $('#cluster').getBoundingClientRect();
@@ -1155,6 +1184,8 @@ setInterval(clock, 10000); clock();
 Cockpit = makeCockpit({ $, el, ctl: Ctl, manualSet, send, car: Car });
 Lights = makeLights({ $, el, send, car: Car });
 Hud = makeHud({ $ });
+MapView = makeMapView({ cv: $('#mapCv'), get: () => ({ v: Car.v || {}, x: Car.extra || {}, nav: Car.nav, world: Car.world }) });
+requestAnimationFrame(mapLoop);
 Adas = makeAdas({ $, el, send, seg, segSync });
 Road = makeRoad({ $, el, send, seg, segSync });
 buildCar();

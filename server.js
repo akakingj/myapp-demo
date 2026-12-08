@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.25.0';
+const DEMO_VERSION = '1.26.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -86,6 +86,8 @@ const setHosts = () => { HOSTS = ['localhost:' + PORT, '127.0.0.1:' + PORT]; };
 setHosts();
 // the renderer's socket: a named pipe on Windows (demo/preload.js lets kit/renderd.js take it)
 const SOCK = process.platform === 'win32' ? '\\\\.\\pipe\\mgu-demo-' + process.pid : path.join(os.tmpdir(), 'mgu-demo-' + process.pid + '.sock');
+// (1.25.0) Turn View's control socket, as the apps reach it (TURNVIEW_CTL: AK Cluster ID8's centre.js reads it so)
+const TV_SOCK = process.platform === 'win32' ? '\\\\.\\pipe\\mgu-demo-tv-' + process.pid : path.join(os.tmpdir(), 'mgu-demo-tv-' + process.pid + '.sock');
 const MAX_MSG = 24 << 20;                       // a bigger message ends the connection (PROTOCOL.md "Framing")
 const PAGE_BEHIND = 8 << 20, PAGE_GONE = 64 << 20;   // bytes queued to a page: frames wait for it / it is closed
 
@@ -194,6 +196,7 @@ function forkApp(id, dir, fg, closed) {
     const env = Object.assign({}, process.env, { DEMO_SHM: SHM, DEMO_APP: id, MGU_EMU_CLOSED: closed ? '1' : '' });
     delete env.MGU_RENDERD_FILE;
     if (fg) env.MGU_RENDERD_SOCKET = SOCK; else delete env.MGU_RENDERD_SOCKET;
+    env.TURNVIEW_CTL = TV_SOCK;
     if (a.repo !== 'A') env.KIT_DIR = path.join(dir, 'source', 'javascript', 'kit');
     if (a.repo === 'C') env.MGU_EMU_BACKGROUND = '1';            // (MGU Styles draws the cluster from impl.background)
     // (MGU Styles' tree has no hu-stub.js: the apps repository's runs it, the app with its own kit)
@@ -1097,6 +1100,47 @@ function roadOp(m) {
     toPages(vehMsg());
 }
 if (Veh.extra.road.drive !== 'off' && Drive.set(Veh.extra.road.drive)) Veh.extra.road.drive = 'off';
+/* (1.25.0) the route's next turn, the demo's own (the HUD's since 1.12, the map pictures', Turn View's maneuver): right into
+   을지로, 300 m on, coming nearer at the car's speed; passed, the next one 400 m on. Shown while a route is guided */
+const Nav = {
+    dist: 300,
+    step(dt, kmh) { this.dist -= (Number(kmh) || 0) / 3.6 * dt; if (this.dist < 0) this.dist += 400; },
+    info() { return { on: Veh.extra.guiding === true, dist: Math.round(this.dist), dir: 'right', street: '세종대로', next: '을지로' }; },
+};
+/* (1.25.0) Turn View (IterioDev's car app: on the car its tool draws the front camera in the cluster's map slot) as its
+   control socket answers: the state pushed on each connection, {op:'set', settings:{enabled}} switching it. AK Cluster
+   ID8's "Turn View camera" centre switches it on (and off when it leaves); while on, the pages show the camera's
+   picture in the map slot. Off at each start, as on the car */
+const TV = { on: false };
+// (the maneuver's text: the distance to it, as AK Cluster ID8's turn card shows it - its figures' face: digits, small letters)
+const navDist = (d) => (d >= 100 ? Math.round(d / 50) * 50 : Math.max(0, Math.round(d / 10) * 10)) + ' m';
+function tvState() {
+    const g = Veh.extra.guiding === true;
+    return { state: { settings: { enabled: TV.on }, status: { camera: TV.on ? 'decoding' : 'off', route: g ? 'active' : 'none',
+        maneuver: g ? { kind: 'intersection', angle: 90, side: 1, exit: 0, text: navDist(Nav.dist) } : { kind: 'ignored' } } } };
+}
+const tvServer = net.createServer((sock) => {
+    sock.setEncoding('utf8');
+    sock.on('error', () => {});
+    let buf = '';
+    const tell = () => { try { sock.write(JSON.stringify(tvState()) + '\n'); } catch (e) { /* gone */ } };
+    tell();
+    sock.on('data', (d) => {
+        buf += d;
+        if (buf.length > 65536) { sock.destroy(); return; }
+        let n;
+        while ((n = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, n); buf = buf.slice(n + 1);
+            let m = null;
+            try { m = JSON.parse(line); } catch (e) { continue; }
+            if (m && m.op === 'set' && m.settings && typeof m.settings.enabled === 'boolean') {
+                if (TV.on !== m.settings.enabled) { TV.on = m.settings.enabled; appLog('info', 'demo: Turn View camera ' + (TV.on ? 'on (an app switched it on: the map slot shows the camera)' : 'off')); toPages(vehMsg()); }
+                tell();
+            }
+        }
+    });
+});
+tvServer.on('error', (e) => appLog('error', 'demo: Turn View socket: ' + e.message));
 /** each tick: the auto round of signs, the drive's position (once a second), a bump's own sign, the drive's light */
 function roadStep(dt, now) {
     const r = Veh.extra.road;
@@ -1105,6 +1149,7 @@ function roadStep(dt, now) {
         const [type, side] = ROAD.AUTO_SIGNS[Road.autoI++ % ROAD.AUTO_SIGNS.length];
         sendSign(type, side, r.x);
     }
+    Nav.step(dt, Veh.v.speed);
     const g = Route.step(dt, Veh.v.speed, now);
     if (g) children().forEach((c) => { try { c.send({ t: 'guide', g }); } catch (e) { /* gone */ } });
     const fix = Drive.step(dt, Veh.v.speed, now);
@@ -1184,7 +1229,7 @@ function vehOut() {
     if (kind === 'diesel') delete o.timing;
     return o;
 }
-const vehMsg = () => ({ t: 'veh', mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
+const vehMsg = () => ({ t: 'veh', nav: Nav.info(), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
     road: Object.assign({ drive: Drive.info(), route: Route.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps
@@ -1308,7 +1353,8 @@ function openBrowser(url) {
     const cmd = process.platform === 'win32' ? 'start "" "' + url + '"' : process.platform === 'darwin' ? 'open "' + url + '"' : 'xdg-open "' + url + '"';
     exec(cmd, () => {});
 }
-if (process.platform !== 'win32') { try { fs.unlinkSync(SOCK); } catch (e) { /* none */ } }
+if (process.platform !== 'win32') { [SOCK, TV_SOCK].forEach((f) => { try { fs.unlinkSync(f); } catch (e) { /* none */ } }); }
+tvServer.listen(TV_SOCK);
 let tries = 0;
 server.on('listening', () => {
     const url = 'http://127.0.0.1:' + PORT + '/';
@@ -1331,7 +1377,7 @@ daemon.listen(SOCK, () => server.listen(PORT, '127.0.0.1'));
 function cleanup(code) {
     watchers.forEach((w) => w.close());
     [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).forEach((ch) => { if (ch) { try { ch.kill('SIGKILL'); } catch (e) { /* gone */ } } });
-    if (process.platform !== 'win32') { try { fs.unlinkSync(SOCK); } catch (e) { /* gone */ } }
+    if (process.platform !== 'win32') { [SOCK, TV_SOCK].forEach((f) => { try { fs.unlinkSync(f); } catch (e) { /* gone */ } }); }
     process.exit(code || 0);
 }
 process.on('SIGINT', () => cleanup(0));
