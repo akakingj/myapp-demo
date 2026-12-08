@@ -1,9 +1,9 @@
 // lights.js - the cluster's warning and indicator lights, where the car's ID7 cluster has them (the G20 owner's
 // display guide, "Warning and indicator lights", its numbers in brackets): the fixed chamber lights in the housing
-// beside the screen (left: turn [5], high beam [4], its assistant [3], low beam [2], side lights [1]; right: turn [16],
-// fog [17], rear fog [18], engine [19], DSC OFF [20]) and those the cluster draws on its screen in their own places,
+// beside the screen (left: high beam [4], its assistant [3], low beam [2], side lights [1]; right: fog [17], rear fog [18], engine [19], DSC OFF [20]) and those the cluster draws on its screen in their own places,
 // clear of its scales (brakes [9], tyre pressure [8], ABS [7], DSC [6], lane departure [10]; AUTO H [13], parking
 // brake [14], steering [15]; the turn signals by the driver camera's cowl [11, 12]; airbag [21], seat belts [22, 23]).
+// (1.25.2, the owner's: the housing's top chambers [5, 16] are not the turn signals - those only by the camera's cowl.)
 // Original symbols, drawn simply. Each is on when the car says so (the indicators and hazard lights, night: low beam
 // and side lights, the console's parking brake, AUTO H and DSC OFF) or switched on in the panel; all on: the bulb check.
 const NS = 'http://www.w3.org/2000/svg';
@@ -38,16 +38,14 @@ const SYM = {
  * the camera's cowl (index.html #turnL / #turnR); otherwise on the screen at x, y. */
 const G = '#2fd27a', A = '#ffad1f', R = '#ff3b30', B = '#3d7bff';
 const LIGHTS = [
-  { k: 'turnL', where: 'cam', c: G, name: '왼쪽 방향지시등 (화면 · 하우징)', link: '방향지시등 · 비상등' },
-  { k: 'turnR', where: 'cam', c: G, name: '오른쪽 방향지시등 (화면 · 하우징)', link: '방향지시등 · 비상등' },
-  // the housing, left [5 4 3 · 2 1]
-  { k: 'turnL', where: 'L', y: 310, c: G, name: '왼쪽 방향지시등 (하우징)', dup: true },
+  { k: 'turnL', where: 'cam', c: G, name: '왼쪽 방향지시등', link: '방향지시등 · 비상등' },
+  { k: 'turnR', where: 'cam', c: G, name: '오른쪽 방향지시등', link: '방향지시등 · 비상등' },
+  // the housing, left [4 3 · 2 1]
   { k: 'high', where: 'L', y: 378, c: B, name: '상향등' },
   { k: 'highAssist', where: 'L', y: 446, c: G, name: '상향등 보조' },
   { k: 'low', where: 'L', y: 564, c: G, name: '하향등', link: '밤' },
   { k: 'side', where: 'L', y: 622, c: G, name: '미등', link: '밤' },
-  // the housing, right [16 17 18 · 19 20]
-  { k: 'turnR', where: 'R', y: 310, c: G, name: '오른쪽 방향지시등 (하우징)', dup: true },
+  // the housing, right [17 18 · 19 20]
   { k: 'fogFront', where: 'R', y: 378, c: G, name: '안개등' },
   { k: 'fogRear', where: 'R', y: 436, c: A, name: '뒤 안개등' },
   { k: 'engine', where: 'R', y: 526, c: A, name: '엔진 이상' },

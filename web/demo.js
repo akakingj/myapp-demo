@@ -529,12 +529,14 @@ const Cluster = (() => {
   let geo = { map: { x: 416, y: 120, w: 1088, h: 480 }, stripY: 646 };
   const STRIP_TRIM = 18;          // (AK Cluster Layouts' STRIP_TRIM_MAX, AK Cluster ID8's Panel.STRIP_TRIM_MAX: the row above the gear's window)
   // where the map shows: its slot on the stock cluster; over a layout only in the layout's map window (map_window.js)
-  let win = null, panelOn = false;
+  let win = null, panelOn = false, lens = true;
   const mapRect = () => (panelOn ? win : geo.map);
   // (1.22.1) the map's picture (Waze's stand-in, ChairPlay's window): in the window an app hosts it in (AK Cluster
   // Layouts), else in its own slot under the apps' layers, as on the car - seen where an app leaves it open (AK Cluster
   // ID8's opening over the slot); the apps' own map layers still only where mapRect() says
-  const picRect = () => win || geo.map;
+  const picRect = () => win || (panelOn && !lens ? null : geo.map);
+  // (1.25.2) over a whole panel the slot shows only where AK Cluster ID8 opens over it; any other app (AK Cluster
+  // Layouts with its centre off: the map given back, its layers over the slot) covers it - no map through their glass
   const b64 = (s) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 
   function renderer(cv) {
@@ -628,6 +630,7 @@ const Cluster = (() => {
     const panelFx = Stock.on ? [] : on('panel', 'effect');
     if (R.panel) R.panel.draw(panelFx, assets, 1920, 720);
     panelOn = panelFx.length > 0;
+    lens = panelFx.some(([a]) => a === 'akakingj_cluster_id8');
     const mr = mapRect();
     if (R.map) R.map.draw(mr ? on('map', 'effect') : [], assets, 1088, 480);
     const hudFx = on('hud', 'effect');
@@ -881,7 +884,7 @@ function mapLoop(now) {
   requestAnimationFrame(mapLoop);
   if (!MapView || now - mapDrawn < 30) return;
   mapDrawn = now;
-  const m = $('#map'), kind = m.style.display !== 'none' ? MAPKIND[mapEff()] : null;
+  const m = $('#map'), kind = m.style.display !== 'none' && m.style.visibility !== 'hidden' ? MAPKIND[mapEff()] : null;
   const r = m.getBoundingClientRect(), cr = $('#cluster').getBoundingClientRect();
   MapView.draw(kind && r.width > 0 ? kind : null, r.width * 1920 / (cr.width || 1), r.height * 720 / (cr.height || 1));
 }
