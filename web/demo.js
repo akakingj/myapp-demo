@@ -582,11 +582,19 @@ const Cluster = (() => {
           gl.useProgram(pr.p);
           gl.enableVertexAttribArray(pr.aloc); gl.vertexAttribPointer(pr.aloc, 2, gl.FLOAT, false, 0, 0);
           gl.uniformMatrix4fv(pr.mvp, false, new Float32Array([2 * L.w / W, 0, 0, 0, 0, 2 * L.h / H, 0, 0, 0, 0, 1, 0, 2 * L.x / W - 1, 1 - 2 * (L.y + L.h) / H, 0, 1]));
+          // (1.25.3) each layer its own values, as cluster-render keeps them: the layers of one shader share its program
+          // here, so a value the layer before set and this one does not (AK Cluster Layouts' cruise mark u_cc, sent to the
+          // speedometer only) goes back to 0 - else the next gauge of the same kind drew the speedometer's green mark
+          const put = (l, w, v) => { if (w === 16) gl.uniformMatrix4fv(l, false, v); else if (w === 1) gl.uniform1fv(l, v); else if (w === 2) gl.uniform2fv(l, v); else if (w === 3) gl.uniform3fv(l, v); else gl.uniform4fv(l, v); };
+          const was = pr.last || {}, now = {};
           for (const n in L.u) {
             const [v, t] = L.u[n], l = loc(pr, n, !!t); if (!l) continue;
             const ww = t === 'mat4' ? 16 : t === 'vec4' ? 4 : t === 'vec3' ? 3 : t === 'vec2' ? 2 : t === 'float' ? 1 : v.length;
-            if (ww === 16) gl.uniformMatrix4fv(l, false, v); else if (ww === 1) gl.uniform1fv(l, v); else if (ww === 2) gl.uniform2fv(l, v); else if (ww === 3) gl.uniform3fv(l, v); else gl.uniform4fv(l, v);
+            put(l, ww, v);
+            now[n] = { l, w: ww, len: v.length };
           }
+          for (const n in was) if (!(n in now)) put(was[n].l, was[n].w, new Float32Array(was[n].len));
+          pr.last = now;
           if (pr.time) gl.uniform1f(pr.time, T);
           let unit = 0;
           for (const s in L.b) {
