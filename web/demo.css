@@ -12,7 +12,6 @@
 html, body { margin: 0; height: 100%; }
 body { height: 100vh; height: 100dvh; display: flex; overflow: hidden; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
 @media (max-height: 520px) { :root { --pad: 8px; } }
-body.short[data-dock="bottom"] #legend { display: none; }      /* (under 420 px high: the screen gets the room) */
 
 
 /* ---- from kit/emu/web/emu.css: the centre display ---- */
@@ -108,7 +107,6 @@ select { text-overflow: ellipsis; }
 .set-row select, .set-row input:not([type=checkbox]) { flex: none; margin-left: auto; max-width: 100%; min-width: 0; }
 .set-row input[type=checkbox] { flex: none; margin-left: auto; }
 
-.sigmode { gap: 14px; }
 .slider { display: grid; grid-template-columns: 64px minmax(0, 1fr) 62px; align-items: center; gap: 8px; margin: 4px 0; }
 .slider > span:last-child { text-align: right; font: 12px ui-monospace, Menlo, monospace; white-space: nowrap; }
 .slider input[type=range] { width: 100%; min-width: 0; accent-color: var(--accent); }
@@ -123,13 +121,11 @@ select { text-overflow: ellipsis; }
 /* touch screens: targets of at least 32 px */
 @media (pointer: coarse) {
   button, select, input[type=number], input[type=text] { min-height: 36px; }
-  .segctl .seg { min-height: 36px; padding: 0 12px; }
-  .segctl svg { width: 20px; height: 15px; }
   /* (native radios and checkboxes keep their size: their rows and labels are the 32 px targets) */
-  input[type=checkbox], input[type=radio]:not(.segctl input) { width: 20px; height: 20px; }
+  input[type=checkbox], input[type=radio] { width: 20px; height: 20px; }
   .set-row { min-height: 36px; }
   .slider input[type=range] { height: 32px; }
-  .sigmode label, .row > label { min-height: 32px; display: inline-flex; align-items: center; gap: 6px; }
+  .row > label { min-height: 32px; display: inline-flex; align-items: center; gap: 6px; }
   button.small { min-height: 32px; padding: 0 10px; }
 }
 
@@ -306,7 +302,6 @@ body.real #cStage { left: calc(var(--k) * 872px); top: calc(var(--k) * 330px); }
 body.real #cCockpit, body.real #cockpit { display: contents; }
 /* (the HUD: no screen, its picture on the glass) */
 body.real #cHud #hudBox { background: transparent; box-shadow: none; mix-blend-mode: screen; border-radius: 0; }
-body.real #hudBox #hudSpeed { opacity: .7; }
 /* (the cluster in its cowl; the centre display standing on the dashboard) */
 body.real #cluster { box-shadow: 0 0 0 calc(var(--k) * 6px) #050607, 0 calc(var(--k) * 10px) calc(var(--k) * 30px) #000; border-radius: calc(var(--k) * 18px); }
 body.real #stage { box-shadow: 0 0 0 calc(var(--k) * 7px) #0a0b0d, 0 0 0 calc(var(--k) * 8px) #3a3f46, 0 calc(var(--k) * 18px) calc(var(--k) * 40px) #000; border-radius: calc(var(--k) * 10px); }

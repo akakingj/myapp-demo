@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.26.3';
+const DEMO_VERSION = '1.26.4';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -342,7 +342,8 @@ function setOrder(ids) {
 }
 function hello() {
     return { t: 'hello', apps: listApps(), titles: appTitles(), order: appOrder, auto: listApps().filter((id) => REG[id].auto), repo: listApps().reduce((o, id) => { o[id] = REG[id].repo; return o; }, {}),
-        app: appId, bg: !!BG, touch: Touch.on, demo: DEMO_VERSION, cluster: clusterGeometry(), sources: sourcesInfo(), python: !!PY };
+        app: appId, bg: !!BG, touch: Touch.on, demo: DEMO_VERSION, cluster: clusterGeometry(), sources: sourcesInfo(), python: !!PY,
+        signs: ROAD.SIGNS };      // (1.25.4: the panel's sign buttons from road.js's one list)
 }
 /** what each repository is (the launcher writes .demo-source.json: branch and commit) */
 function sourcesInfo() {
@@ -1092,8 +1093,7 @@ function roadOp(m) {
         // AK Cluster Layouts' KO 1 (its warning signs beside the speed limit), the no stopping signs on; AK HUD Info's distances
         [['layout', 'ko1'], ['show', 'on'], ['sliSign', 'on'], ['noStoppingSigns', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
         [['sliSign', true]].forEach(([k, v]) => setIn(STYLES_APP, k, v));
-        // (AK HUD Info 1.21: each distance its own - the camera's, a bump's, the light's; 1.21.0 here: 1.20's one Distances,
-        // hidden since and read by none, no longer set)
+        // (AK HUD Info: each distance its own - the camera's, a bump's, the light's)
         [['speedCams', 'on'], ['roadSigns', 'on'], ['trafficLight', 'on'], ['camDist', 'on'], ['bumpDist', 'on'], ['lightDist', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_info', k, v));
         appLog('info', 'demo: AK Cluster Layouts: KO 1, its signs on; AK Cluster ID8: its signs on; AK HUD Info: cameras, signs, the light and their distances on');
     }

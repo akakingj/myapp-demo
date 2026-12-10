@@ -6,6 +6,10 @@
 
 const FONT = '"Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
 const NUM = 'Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif';
+// (1.25.4) the front camera's kinds (adas.js TYPES): what has wheels shows on the maps; the camera sees them all
+const ROAD = new Set(['sedan', 'truck', 'bike', 'cyclist']);
+// width, height (m) seen from behind
+const LOOK = { sedan: [1.8, 1.45], truck: [2.4, 3.2], bike: [0.7, 1.6], cyclist: [0.6, 1.7], pedestrian: [0.5, 1.7] };
 
 export function makeMapView({ cv, get }) {
   const c = cv.getContext('2d');
@@ -69,7 +73,7 @@ export function makeMapView({ cv, get }) {
     // the street's own name along the road
     c.save(); c.translate(cx - 30 * k, cy - 90 * k); c.rotate(-Math.PI / 2); font(14, 600); c.fillStyle = P.txt; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('세종대로', 0, 0); c.restore();
     // other cars: small dots where the camera sees them
-    (world && world.objs || []).forEach((o) => { if (!/sedan|truck|bike/.test(o.type) || o.z < 2 || o.z > 250) return; c.fillStyle = night ? '#8fa3bb' : '#9aa3ae'; rr(cx + o.lat * 4 * k - 4 * k, Y(o.z) - 7 * k, 8 * k, 14 * k, 3 * k); c.fill(); });
+    (world && world.objs || []).forEach((o) => { if (!ROAD.has(o.type) || o.z < 2 || o.z > 250) return; c.fillStyle = night ? '#8fa3bb' : '#9aa3ae'; rr(cx + o.lat * 4 * k - 4 * k, Y(o.z) - 7 * k, 8 * k, 14 * k, 3 * k); c.fill(); });
     // our car: a chevron (our own), white with a blue rim
     c.save(); c.translate(cx, cy); c.beginPath(); c.moveTo(0, -20 * k); c.lineTo(14 * k, 14 * k); c.lineTo(0, 6 * k); c.lineTo(-14 * k, 14 * k); c.closePath();
     c.fillStyle = '#ffffff'; c.strokeStyle = '#2a8ae0'; c.lineWidth = 4 * k; c.lineJoin = 'round'; c.stroke(); c.fill(); c.restore();
@@ -141,7 +145,7 @@ export function makeMapView({ cv, get }) {
       const [lx, ly] = cam.P(14, t); font(15, 600); c.fillStyle = P.txt; c.textAlign = 'left'; c.textBaseline = 'bottom'; if (ly > yh + 6) c.fillText(nav.next, lx, ly - 4 * k);
     }
     // other cars on the road
-    (world && world.objs || []).forEach((o) => { if (!/sedan|truck|bike/.test(o.type) || o.z < 3 || o.z > 300) return; cam.poly([[o.lat - 0.9, o.z], [o.lat + 0.9, o.z], [o.lat + 0.9, o.z + 4.4], [o.lat - 0.9, o.z + 4.4]], night ? '#6d7d90' : '#8c96a2'); });
+    (world && world.objs || []).forEach((o) => { if (!ROAD.has(o.type) || o.z < 3 || o.z > 300) return; cam.poly([[o.lat - 0.9, o.z], [o.lat + 0.9, o.z], [o.lat + 0.9, o.z + 4.4], [o.lat - 0.9, o.z + 4.4]], night ? '#6d7d90' : '#8c96a2'); });
     // our car: a blue arrowhead on the road
     const [ax, ay] = cam.P(0, 0);
     c.save(); c.translate(ax, ay); c.beginPath(); c.moveTo(0, -22 * k); c.lineTo(17 * k, 12 * k); c.lineTo(0, 4 * k); c.lineTo(-17 * k, 12 * k); c.closePath();
@@ -207,7 +211,7 @@ export function makeMapView({ cv, get }) {
     // the others: cars and trucks from behind (their rear lights), bikes, people
     (world && world.objs || []).slice().sort((a, b) => b.z - a.z).forEach((o) => {
       if (o.z < 2 || o.z > 180 || o.move === 'oncoming') return;
-      const big = o.type === 'truck', wd = o.type === 'bike' ? 0.7 : o.type === 'ped' || o.type === 'person' ? 0.5 : big ? 2.4 : 1.8, ht = big ? 3.2 : o.type === 'bike' || /ped|person/.test(o.type) ? 1.7 : 1.45;
+      const [wd, ht] = LOOK[o.type] || LOOK.sedan;
       const [px, py] = cam.P(o.lat, o.z), s = cam.f / (o.z + 2.5), w = wd * s, h = ht * s;
       c.fillStyle = night ? '#0d0f12' : '#30343a'; rr(px - w / 2, py - h, w, h, Math.min(6, w * 0.12)); c.fill();
       if (/sedan|truck/.test(o.type)) {

@@ -11,7 +11,6 @@ function textFont(c, px, weight) { c.font = (weight || 600) + ' ' + px + 'px ' +
 
 export function makeHud({ $ }) {
   const cv = $('#hudMock'), c = cv.getContext('2d');
-  const S = { dist: 300, lastT: 0 };
 
   function sign(x, y, r, n) {           // a speed limit's sign: white, a red ring, the number
     c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
@@ -96,11 +95,9 @@ export function makeHud({ $ }) {
   }
   /** v: the car's values; x: the extras (limit, hudSize full | low, guiding: a route guided, assist: the driving assistant's set speed, 0 off); waze: the app's map is on the HUD */
   function draw(v, x, waze, route) {
-    const now = performance.now(), dt = Math.min(1, (now - (S.lastT || now)) / 1000); S.lastT = now;
     const speed = Math.round(Number(v.speed) || 0), low = x.hudSize === 'low', nav = x.guiding === true && !waze, limit = Number(x.limit) || 0;
-    // (the turn coming nearer at the car's speed; passed: the next one)
-    S.dist -= (Number(v.speed) || 0) / 3.6 * dt; if (S.dist < 0) S.dist = 400;
-    if (route && typeof route.dist === 'number') S.dist = route.dist;      // (1.25.0: the server's, which the map pictures and Turn View show too)
+    // the next turn's distance: the server's (Nav), as the map pictures and Turn View show it
+    const dist = route && typeof route.dist === 'number' ? route.dist : 300;
     const H = low ? 264 : 480;
     if (cv.height !== H) cv.height = H;
     c.clearRect(0, 0, 800, H);
@@ -109,7 +106,7 @@ export function makeHud({ $ }) {
     c.textBaseline = 'alphabetic';
     if (nav) {
       if (!low) { c.fillStyle = '#f2f4f7'; textFont(c, 25, 700); c.textAlign = 'center'; c.fillText('세종대로', 588, 177); }
-      const d = S.dist >= 100 ? Math.round(S.dist / 50) * 50 : Math.round(S.dist / 10) * 10;
+      const d = dist >= 100 ? Math.round(dist / 50) * 50 : Math.round(dist / 10) * 10;
       // (reduced height: the turn left of the lanes, its distance right of them - clear of AK HUD Info's readouts under them)
       if (low) { turnArrow(502, 38, 34, 34); c.fillStyle = '#f2f4f7'; numFont(c, 26); c.textAlign = 'left'; c.fillText(d + ' m', 642, 66); }
       else { turnArrow(521, 203, 45, 44); c.fillStyle = '#f2f4f7'; numFont(c, 27); c.textAlign = 'left'; c.fillText(d + ' m', 580, 220); }

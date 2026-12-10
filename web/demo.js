@@ -101,6 +101,7 @@ function onText(m) {
   switch (m.t) {
   case 'hello':
     S.app = m.app; S.titles = m.titles || {}; S.auto = m.auto || [];
+    S.signs = m.signs; if (Road) Road.signs(m.signs);
     $('#ver').textContent = 'v' + m.demo;
     $('#src').textContent = (m.sources || []).map((s) => s.name + ': ' + (s.missing ? '없음' : (s.branch || '?') + ' ' + (s.commit || '') + (s.date ? ' (' + s.date + ')' : ''))).join('\n') + (m.python ? '' : '\nPython 3 없음: idrive7-apps 앱은 빌드할 수 없습니다');
     if (m.cluster) { geoNow = m.cluster; Cluster.geo(m.cluster); }
@@ -138,7 +139,7 @@ function onText(m) {
   overlay();
 }
 /* ---------------- frames: tick after each drawn one, stats (from kit/emu/web/emu-app.js) ---------------- */
-// over one window (about a second), sent to the app as the car's renderer would (1.21.0: no longer shown in the panel)
+// over one window (about a second), sent to the app as the car's renderer would
 let shown = 0, lastStat = performance.now();
 // each draw (gfx.feed draws on arrival, between two refreshes too): the CPU time of its draw calls, not the GPU's
 const draws = { n: 0, sum: 0, max: 0 };
@@ -316,7 +317,7 @@ document.querySelectorAll('[data-hmi]').forEach((b) => { b.onclick = () => send(
 
 function renderHmi() {
   $('#soft').style.visibility = S.stack.length ? '' : 'hidden';       // the app's screen is gone: so is the HMI's image of it
-  // (1.21.0: of the advanced menu only this kept) a menu the car's HMI draws, not the demo: its entries, pressed as the HMI would
+  // a menu the car's HMI draws, not the demo: its entries, pressed as the HMI would
   const top = topScreen(), menu = !!top && top.kind !== 'canvas';
   const btns = menu ? (top.items || []).filter((i) => i[0] === 'button').map((i) => [i[1], i[2]]) : [];
   $('#hmiMenu').hidden = !btns.length;
@@ -548,12 +549,22 @@ const Cluster = (() => {
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     const vs = sh(gl.VERTEX_SHADER, VS);
     const progs = {}, tex = new Map();       // tex: 'app/key' -> { t, rev }
+    // (1.25.4) a clear 1x1 texture for each sampler a layer leaves unbound or whose picture has not come yet - else the
+    // sampler reads what the layer before bound on its unit, and that layer's picture shows through this one's
+    const blank = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     const program = (id) => {
       if (progs[id]) return progs[id];
       if (!FS[id]) return { bad: true };
       const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS[id])); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { errors.add('link: ' + gl.getProgramInfoLog(p)); return (progs[id] = { bad: true }); }
-      return (progs[id] = { p, aloc: gl.getAttribLocation(p, 'a_position'), locs: {}, mvp: gl.getUniformLocation(p, 'u_mvp'), time: gl.getUniformLocation(p, 'u_time') });
+      const smp = [];      // its samplers, each given a texture at every draw
+      for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
+        const u = gl.getActiveUniform(p, i);
+        if (u && u.type === gl.SAMPLER_2D && u.size === 1) smp.push({ n: u.name.replace(/\[0\]$/, ''), l: gl.getUniformLocation(p, u.name) });
+      }
+      return (progs[id] = { p, aloc: gl.getAttribLocation(p, 'a_position'), locs: {}, smp, mvp: gl.getUniformLocation(p, 'u_mvp'), time: gl.getUniformLocation(p, 'u_time') });
     };
     const loc = (pr, n, arr) => { const k = n + (arr ? '[]' : ''); if (!(k in pr.locs)) pr.locs[k] = gl.getUniformLocation(pr.p, arr ? n + '[0]' : n) || gl.getUniformLocation(pr.p, n); return pr.locs[k]; };
     /** the asset's texture, uploaded again when its pixels changed */
@@ -596,13 +607,10 @@ const Cluster = (() => {
           for (const n in was) if (!(n in now)) put(was[n].l, was[n].w, new Float32Array(was[n].len));
           pr.last = now;
           if (pr.time) gl.uniform1f(pr.time, T);
-          let unit = 0;
-          for (const s in L.b) {
-            const key = app + '/' + L.b[s], a = assets.get(key);
-            const t = a && texture(key, a);
-            if (!t) continue;
-            gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(loc(pr, s), unit); unit++;
-          }
+          pr.smp.forEach(({ n, l }, unit) => {
+            const key = L.b && L.b[n] != null ? app + '/' + L.b[n] : null, a = key && assets.get(key);
+            gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, (a && texture(key, a)) || blank); gl.uniform1i(l, unit);
+          });
           gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         }
       },
@@ -719,8 +727,7 @@ const Cluster = (() => {
  * guides: also the KOMBI's own places a layout keeps clear of (warning lights, gear and eDrive boxes, an M car's
  * boxes, the bottom strip, the map) */
 let geoNow = null;
-// (1.21.0: one choice for the car's look - off, the LCD and its border, and the glass over them, with or without the
-// guides; the advanced menu's "the cluster as on the car" gone into it; a new key, the old one's off meant the LCD look)
+// one choice for the car's look: off, the LCD and its border, and the glass over them, with or without the guides
 const CV_KEY = 'mguDemo.carLook';
 const CV_ALL = ['off', 'lcd', 'glass', 'guides'];
 let carView = (() => { try { const v = localStorage.getItem(CV_KEY); return CV_ALL.indexOf(v) >= 0 ? v : 'glass'; } catch (e) { return 'glass'; } })();
@@ -1199,6 +1206,7 @@ MapView = makeMapView({ cv: $('#mapCv'), get: () => ({ v: Car.v || {}, x: Car.ex
 requestAnimationFrame(mapLoop);
 Adas = makeAdas({ $, el, send, seg, segSync });
 Road = makeRoad({ $, el, send, seg, segSync });
+if (S.signs) Road.signs(S.signs);
 buildCar();
 layout();
 connect();
