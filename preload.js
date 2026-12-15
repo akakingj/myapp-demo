@@ -147,6 +147,17 @@ function adasSignals(feed, w) {
 const CAM_IF = 'de.bmw.environmentalmodel.SignRecognitionFrontCamera', CAM_EV = 'TrafficSignRecognitionFrontCamera';
 const POS_IF = 'de.bmw.infotainment.navigation.positioning.Positioning';
 const GUIDE_IF = 'de.bmw.infotainment.navigation.guiding.Guidance';
+// (1.26.0) the route's events, asked with queryContent: answered from the demo's next turn (server.js guideStep)
+const LIST_IF = 'de.bmw.infotainment.navigation.guiding.GuidanceEventList';
+let NAV = { on: false, dist: 0, next: '' };
+const LANES = (on, d) => (on ? { rows: [{ length: d, lanes: [{ directionToFollow: 'STRAIGHT_ON', isHighlighted: false }, { directionToFollow: 'STRAIGHT_ON', isHighlighted: false },
+    { directionToFollow: 'RIGHT', isHighlighted: true }] }], carPositionLaneIndex: 1 } : { rows: [], carPositionLaneIndex: 0 });
+function eventList() {
+    if (!NAV.on) return { GuidanceEventListError: 'NO_ERROR', viewContent: [{ eventsInView: [] }] };
+    const d = NAV.dist >= 100 ? Math.round(NAV.dist / 50) * 50 : Math.max(0, Math.round(NAV.dist / 10) * 10);
+    return { GuidanceEventListError: 'NO_ERROR', viewContent: [{ eventsInView: [
+        { distanceToDestination: 4200, maneuver: { intersection: { direction: 'RIGHT', formattedDistance: { distance: String(d), unit: 'METER' }, description: { elements: [{ text: NAV.next }] } } } }] }] };
+}
 // ((1.17.0) the camera's signs and the car's position too: AK HUD Info reads them only with a proxy)
 const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, LANE_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF];
 const BUS = {};
@@ -171,6 +182,14 @@ function eventSignals(sig) {
                 } });
             });
         },
+        proxy(iface, inst, ...a) {
+            if (iface === LIST_IF) return Promise.resolve({ __demoList: true });
+            return typeof sig.proxy === 'function' ? sig.proxy(iface, inst, ...a) : Promise.reject(new Error('emulator: no SOME/IP'));
+        },
+        call(proxy, method, ...a) {
+            if (proxy && proxy.__demoList) return method === 'queryContent' ? Promise.resolve(eventList()) : Promise.reject(new Error('demo: ' + method + ' not here'));
+            return typeof sig.call === 'function' ? sig.call(proxy, method, ...a) : Promise.reject(new Error('emulator: no SOME/IP'));
+        },
         on(proxy, ev, fn, log) {
             if (proxy && proxy.__demoIface) {
                 const b = BUS[proxy.__demoIface] = BUS[proxy.__demoIface] || {};
@@ -191,9 +210,14 @@ function roadMsg(m) {
     try {
         if (m.t === 'roadSign') fire(CAM_IF, CAM_EV, m.v, feed);
         // ((1.19.0) BMW's route's speed camera: its guidance active, the camera as its conclusive dart)
-        else if (m.t === 'guide' && feed && m.g) {
-            feed(GUIDE_IF, 'guidanceState', m.g.state);
-            feed(GUIDE_IF, 'conclusiveDart', m.g.dart);
+        else if (m.t === 'guide' && m.g) {
+            const was = NAV.on;
+            if (m.g.nav) NAV = { on: !!m.g.nav.on, dist: Number(m.g.nav.dist) || 0, next: String(m.g.nav.next || '') };
+            if (feed) {
+                feed(GUIDE_IF, 'guidanceState', m.g.state);
+                feed(GUIDE_IF, 'conclusiveDart', m.g.dart);
+                if (NAV.on || was) feed(GUIDE_IF, 'currentLaneGuiding', LANES(NAV.on, NAV.dist));
+            }
         }
         else if (feed && m.p) feed(POS_IF, 'currentLocation', { latitude: m.p.lat, longitude: m.p.lon, coordinatesValid: true, heading: m.p.heading, fixType: 3 });
     } catch (e) { /* an app without them */ }

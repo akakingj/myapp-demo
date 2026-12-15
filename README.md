@@ -143,6 +143,12 @@ styles=none
   - HUD 그림에 나옵니다.
   - 차의 신호로도 나갑니다: DisplayDataServer `functionalLibraryData`의 `xSpeedLimitAssist.vSLISpeedValue`와, 카메라 표지판 이벤트 `TrafficSignRecognition`.
 - **길 안내 중** (기본 끔): 켜면 HUD에 길 안내가 나옵니다(길 안내를 하는 동안만 보이는 것처럼).
+  - 앱이 HUD(`hud` 대상)에 레이어를 올리고 있는 동안에는 이 순정 안내 카드(길 이름 · 화살표 · 거리 · 차로)를 숨깁니다. 실차에서 cluster-render가 HUD 자리를 잡으면 BMW 카드가 그 뒤로 숨는 것과 같습니다. 속도와 제한 속도 표지판은 그대로 나옵니다.
+  - 켜 두면 앱에도 BMW 길 안내처럼 1초마다 신호를 보냅니다. 그래서 Redline처럼 자기 길 안내를 HUD에 그리는 앱이 그것을 읽어 그립니다.
+    - `Guidance.guidanceState` = ACTIVE
+    - `Guidance.conclusiveDart` = 다음 회전(교차로 우회전, 거리, 도로 이름). 과속카메라 경로가 켜져 있으면 카메라가 먼저입니다.
+    - `Guidance.currentLaneGuiding` = 3차로(직진 · 직진 · 우회전, 우회전 강조)
+    - `GuidanceEventList.queryContent`에도 같은 회전으로 답합니다.
 - **계기판 경고등**: G20 안내서의 번호와 자리대로입니다.
   - 하우징 고정 표시등과 화면 경고등을 하나씩 켜고 끌 수 있고, **모두 켜기**(전구 점검) · **모두 끄기**도 됩니다.
   - 방향지시등은 화면의 운전자 카메라 덮개 아래에만 켜집니다. 하우징 맨 위 칸은 방향지시등이 아니라서 비워 둡니다.

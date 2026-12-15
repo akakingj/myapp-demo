@@ -51,6 +51,7 @@ try { gfxMod = await import('./gfx/mgu-gfx.js'); await newGfx(null); } catch (e)
 /* ---------------- WebSocket ---------------- */
 let ws = null;
 const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+const Held = { hud: false };        // (1.26.0) an app holds the HUD's slot (its layers on 'hud')
 const S = { apps: [], order: null, app: null, spec: null, values: {}, stack: [], closed: true, status: 'connecting', conn: { on: false }, focus: null, titles: {}, auto: [] };
 // what arrived from the app (for the stats and "renderer not built")
 const rx = { frames: 0, msgs: 0, bytes: 0, types: {}, sawFrame: false, feedErr: null };
@@ -650,6 +651,9 @@ const Cluster = (() => {
     const mr = mapRect();
     if (R.map) R.map.draw(mr ? on('map', 'effect') : [], assets, 1088, 480);
     const hudFx = on('hud', 'effect');
+    // (1.26.0) an app's layer on the HUD (shown or not): cluster-render holds the HUD's slot, BMW's guidance card parked
+    // behind it (Redline's nav.js); BMW's speed and limit sign keep their own places
+    Held.hud = all.some(([, L]) => L.target === 'hud');
     if (R.hud) R.hud.draw(hudFx, assets, 800, 480);
     timeUsed = vis.some(([, L]) => L.kind === 'effect' && FS[L.fs] && /u_time/.test(FS[L.fs]));
     // images: the panel's and the map's over the cluster, the HUD's on the HUD
@@ -891,7 +895,7 @@ function strip() {
   $('#map').style.display = mapOn(x) ? 'flex' : 'none';
   $('#hudMap').style.display = x.waze === 'hud' ? 'block' : 'none';
   $('#hudBox').classList.toggle('low', x.hudSize === 'low');
-  if (Hud) Hud.draw(d, x, x.waze === 'hud', Car.nav);
+  if (Hud) Hud.draw(d, x, x.waze === 'hud', Car.nav, Held.hud);
 }
 // (1.25.0) the map slot's drawn picture, about 30 a second while it shows
 let MapView = null, mapDrawn = 0;

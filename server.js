@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.26.4';
+const DEMO_VERSION = '1.27.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -1141,6 +1141,27 @@ const tvServer = net.createServer((sock) => {
     });
 });
 tvServer.on('error', (e) => appLog('error', 'demo: Turn View socket: ' + e.message));
+/* (1.26.0) BMW's guidance as the apps read it while the panel's route (길 안내) is on: guidanceState ACTIVE, the next
+   turn (Nav) as the conclusive dart - an intersection, right, its distance, the street - and the lanes (Guidance
+   currentLaneGuiding, sent on by preload.js with the turn, which also answers GuidanceEventList.queryContent with it:
+   Redline's and AK HUD Info's own directions on the HUD). A camera route's dart (Route) goes first while one is due;
+   its own state rules then. Once a second, and once more when the route goes off. No position in any of it */
+const Guide = { route: 'INACTIVE', at: 0, nav: false };
+function turnDart(n) {
+    return { maneuver: { intersection: { direction: 'RIGHT', formattedDistance: { distance: navDist(n.dist).replace(' m', ''), unit: 'METER', rawDistance: n.dist },
+        description: { elements: [{ text: n.next }] } } } };
+}
+function guideStep(r, now) {
+    if (r) Guide.route = r.state;
+    const n = Nav.info(), cam = Guide.route === 'ACTIVE';
+    const nav = { on: n.on, dist: n.dist, next: n.next };
+    if (cam) return r ? { state: 'ACTIVE', dart: r.dart && r.dart.maneuver ? r.dart : n.on ? turnDart(n) : {}, nav } : null;
+    if (r) return Object.assign({}, r, { nav });                      // (the camera route just ended)
+    if (!n.on && !Guide.nav) return null;
+    if (n.on === Guide.nav && now - Guide.at < 1000) return null;
+    Guide.at = now; Guide.nav = n.on;
+    return n.on ? { state: 'ACTIVE', dart: turnDart(n), nav } : { state: 'INACTIVE', dart: {}, nav };
+}
 /** each tick: the auto round of signs, the drive's position (once a second), a bump's own sign, the drive's light */
 function roadStep(dt, now) {
     const r = Veh.extra.road;
@@ -1150,7 +1171,7 @@ function roadStep(dt, now) {
         sendSign(type, side, r.x);
     }
     Nav.step(dt, Veh.v.speed);
-    const g = Route.step(dt, Veh.v.speed, now);
+    const g = guideStep(Route.step(dt, Veh.v.speed, now), now);
     if (g) children().forEach((c) => { try { c.send({ t: 'guide', g }); } catch (e) { /* gone */ } });
     const fix = Drive.step(dt, Veh.v.speed, now);
     if (fix) children().forEach((c) => { try { c.send({ t: 'pos', p: fix }); } catch (e) { /* gone */ } });
