@@ -26,8 +26,8 @@ export function makeHud({ $ }) {
     c.fillStyle = '#2a2f36'; c.fillRect(x - w * 0.44, y + h * 0.28, w * 0.18, h * 0.14); c.fillRect(x + w * 0.26, y + h * 0.28, w * 0.18, h * 0.14);
   }
   // (1.28.1) as photos of the car's HUD at work (Dec 16 2026): one small block right over the speed - the car
-  // ahead (262, 235), the set speed under a small arc at its right (312), and with the steering assist on, the lane kept
-  // as a band in its colour with the wheel in it (y 262 - 316, over the speed's bar at 326). Nothing in the HUD's left
+  // ahead (262, 235), the set speed under a small arc at its right (312), the cruise's distance as bars between the
+  // lines and, with the steering assist on, the lines and the wheel in its colour (y 260 - 314, over the speed's bar at 326). Nothing in the HUD's left
   // part, which the apps' readouts use
   function assist(set, stw) {
     const cx = 262, Y = '#cbe24c';
@@ -39,17 +39,24 @@ export function makeHud({ $ }) {
       c.beginPath(); c.moveTo(307, 213); c.lineTo(304, 207); c.stroke();
       c.fillStyle = Y; numFont(c, 22, 700); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(String(set), 315, 250);
     }
-    if (stw && stw !== 'off') {
-      const t = 262, b = 314, wt = 24, wb = 40;
-      c.fillStyle = G; c.globalAlpha = 0.92;
-      c.beginPath(); c.moveTo(cx - wt, t); c.lineTo(cx + wt, t); c.lineTo(cx + wb, b); c.lineTo(cx - wb, b); c.closePath(); c.fill();
-      c.globalAlpha = 1;
+    // the cruise's chosen distance: bars between the lines, wider towards the car (not one filled band); the steering
+    // assist adds the lines and the wheel over the nearest bars, in its colour
+    const on = stw && stw !== 'off', col = on ? G : '#56d24a';
+    if (set > 0 || on) {
+      c.fillStyle = col;
+      for (let k = 0; k < 4; k++) {
+        const y = 266 + k * 11, hw = 17 + k * 5;
+        c.beginPath(); c.moveTo(cx - hw, y); c.lineTo(cx + hw, y); c.lineTo(cx + hw + 2, y + 6); c.lineTo(cx - hw - 2, y + 6); c.closePath(); c.fill();
+      }
+    }
+    if (on) {
       c.strokeStyle = G; c.lineWidth = 3; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(cx - wt - 9, t - 2); c.lineTo(cx - wb - 12, b); c.moveTo(cx + wt + 9, t - 2); c.lineTo(cx + wb + 12, b); c.stroke();
-      // the wheel, dark in the band
-      c.strokeStyle = '#123a16'; c.lineWidth = 2.6;
-      c.beginPath(); c.arc(cx, 290, 11, 0, 7); c.stroke();
-      c.beginPath(); c.moveTo(cx - 11, 288); c.lineTo(cx + 11, 288); c.moveTo(cx, 290); c.lineTo(cx, 301); c.stroke();
+      c.beginPath(); c.moveTo(cx - 30, 260); c.lineTo(cx - 46, 314); c.moveTo(cx + 30, 260); c.lineTo(cx + 46, 314); c.stroke();
+      // the wheel: filled in the colour over the nearest bars, its rim and spokes dark
+      c.fillStyle = G; c.beginPath(); c.arc(cx, 300, 13, 0, 7); c.fill();
+      c.strokeStyle = '#123a16'; c.lineWidth = 2.4;
+      c.beginPath(); c.arc(cx, 300, 9.5, 0, 7); c.stroke();
+      c.beginPath(); c.moveTo(cx - 9.5, 298); c.lineTo(cx + 9.5, 298); c.moveTo(cx, 300); c.lineTo(cx, 309.5); c.stroke();
     }
   }
   function noPassing(x, y, r) {         // no overtaking: a red ring, a red car beside a black one
