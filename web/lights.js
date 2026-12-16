@@ -57,9 +57,11 @@ const LIGHTS = [
   { k: 'abs', x: 28, y: 342, c: A, name: 'ABS' },
   { k: 'dsc', x: 28, y: 400, c: A, name: 'DSC' },
   // the screen, right of the rev scale [13 14 15]
-  { k: 'autoH', x: 1800, y: 182, c: G, w: 74, name: 'AUTO H', link: '콘솔 AUTO H' },
-  { k: 'park', x: 1866, y: 230, c: G, name: '주차 브레이크', link: '콘솔 주차 브레이크' },
-  { k: 'steer', x: 1866, y: 288, c: A, name: '조향 시스템' },
+  // (1.27.2) the KOMBI's own places, from a G20's photo: AUTO H's box 1784, 228, 100 x 38 (its centre here), the two
+  // round lights under it at its right - the parking brake red
+  { k: 'autoH', x: 1834, y: 247, c: G, w: 74, name: 'AUTO H', link: '콘솔 AUTO H' },
+  { k: 'park', x: 1880, y: 293, c: R, name: '주차 브레이크', link: '콘솔 주차 브레이크' },
+  { k: 'steer', x: 1888, y: 349, c: A, name: '조향 시스템' },
   // the bottom row [23 22 21]
   { k: 'beltRear', x: 556, y: 684, c: R, name: '뒷좌석 안전벨트' },
   { k: 'belt', x: 606, y: 684, c: R, name: '안전벨트' },
