@@ -25,35 +25,32 @@ export function makeHud({ $ }) {
     c.fillStyle = '#e04a3f'; c.fillRect(x - w * 0.46, y - h * 0.04, w * 0.2, h * 0.1); c.fillRect(x + w * 0.26, y - h * 0.04, w * 0.2, h * 0.1);
     c.fillStyle = '#2a2f36'; c.fillRect(x - w * 0.44, y + h * 0.28, w * 0.18, h * 0.14); c.fillRect(x + w * 0.26, y + h * 0.28, w * 0.18, h * 0.14);
   }
-  // (1.23.0: compact, in the HUD's free left part - the car ahead 250, 148 to the wheel at 250, 283 (under AK HUD Info's
-  // blind-spot cars at 100 - 145, over the speed's row at 326); the set speed, the next
-  // limit and no overtaking in a column at 156 - clear of the speed's row and AK HUD Info's signs down the middle)
-  function assist(x, y, set, next, noPass) {    // the driving assistant: the car ahead, the distance (green bars), the lanes kept, steering, the set speed
-    const G = '#4cd964';
-    car(x, y + 18, 54);
-    for (let i = 0; i < 4; i++) {
-      const t = y + 40 + i * 12, half = 28 + i * 6;
-      c.fillStyle = 'rgba(76,217,100,' + (0.95 - i * 0.12) + ')'; c.beginPath(); c.moveTo(x - half, t); c.lineTo(x + half, t); c.lineTo(x + half + 3, t + 8); c.lineTo(x - half - 3, t + 8); c.closePath(); c.fill();
+  // (1.28.1) as photos of the car's HUD at work (Dec 16 2026): one small block right over the speed - the car
+  // ahead (262, 235), the set speed under a small arc at its right (312), and with the steering assist on, the lane kept
+  // as a band in its colour with the wheel in it (y 262 - 316, over the speed's bar at 326). Nothing in the HUD's left
+  // part, which the apps' readouts use
+  function assist(set, stw) {
+    const cx = 262, Y = '#cbe24c';
+    const G = stw === 'yellow' ? '#e2d43a' : stw === 'red' ? '#ff4b3e' : '#56d24a';
+    car(cx, 235, 40);
+    if (set > 0) {
+      c.strokeStyle = Y; c.lineWidth = 2.4; c.lineCap = 'round';
+      c.beginPath(); c.arc(313, 224, 10, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
+      c.beginPath(); c.moveTo(307, 213); c.lineTo(304, 207); c.stroke();
+      c.fillStyle = Y; numFont(c, 22, 700); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(String(set), 315, 250);
     }
-    c.strokeStyle = G; c.lineWidth = 3.5; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(x - 40, y + 30); c.lineTo(x - 66, y + 96); c.moveTo(x + 40, y + 30); c.lineTo(x + 66, y + 96); c.stroke();
-    // steering assist: the wheel, and the lane change it may make (the arrow out to the left)
-    c.beginPath(); c.arc(x, y + 120, 15, 0, 7); c.stroke();
-    c.beginPath(); c.moveTo(x - 15, y + 117); c.lineTo(x + 15, y + 117); c.moveTo(x, y + 120); c.lineTo(x, y + 135); c.stroke();
-    c.beginPath(); c.moveTo(x - 24, y + 112); c.lineTo(x - 44, y + 90); c.stroke();
-    c.fillStyle = G; c.beginPath(); c.moveTo(x - 50, y + 82); c.lineTo(x - 36, y + 86); c.lineTo(x - 46, y + 97); c.closePath(); c.fill();
-    // the column at the left: the next limit, no overtaking, the set speed under its symbol (an arc with a mark)
-    const cx = 156;
-    if (next) {
-      const sy = y + 12;
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(cx, sy, 17, 0, 7); c.fill(); c.strokeStyle = '#111'; c.lineWidth = 2.5; c.beginPath(); c.arc(cx, sy, 14.5, 0, 7); c.stroke();
-      c.fillStyle = '#111'; c.font = '700 ' + (next >= 100 ? 13 : 16) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(next), cx, sy + 1);
+    if (stw && stw !== 'off') {
+      const t = 262, b = 314, wt = 24, wb = 40;
+      c.fillStyle = G; c.globalAlpha = 0.92;
+      c.beginPath(); c.moveTo(cx - wt, t); c.lineTo(cx + wt, t); c.lineTo(cx + wb, b); c.lineTo(cx - wb, b); c.closePath(); c.fill();
+      c.globalAlpha = 1;
+      c.strokeStyle = G; c.lineWidth = 3; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(cx - wt - 9, t - 2); c.lineTo(cx - wb - 12, b); c.moveTo(cx + wt + 9, t - 2); c.lineTo(cx + wb + 12, b); c.stroke();
+      // the wheel, dark in the band
+      c.strokeStyle = '#123a16'; c.lineWidth = 2.6;
+      c.beginPath(); c.arc(cx, 290, 11, 0, 7); c.stroke();
+      c.beginPath(); c.moveTo(cx - 11, 288); c.lineTo(cx + 11, 288); c.moveTo(cx, 290); c.lineTo(cx, 301); c.stroke();
     }
-    if (noPass) noPassing(cx, y + 54, 17);
-    c.strokeStyle = G; c.lineWidth = 3.5;
-    c.beginPath(); c.arc(cx, y + 104, 15, Math.PI * 1.15, Math.PI * 1.85); c.stroke();
-    c.beginPath(); c.moveTo(cx - 8, y + 86); c.lineTo(cx - 12, y + 79); c.stroke();
-    c.fillStyle = G; numFont(c, 30, 700); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(String(set), cx, y + 132);
   }
   function noPassing(x, y, r) {         // no overtaking: a red ring, a red car beside a black one
     c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
@@ -112,8 +109,8 @@ export function makeHud({ $ }) {
       else { turnArrow(521, 203, 45, 44); c.fillStyle = '#f2f4f7'; numFont(c, 27); c.textAlign = 'left'; c.fillText(d + ' m', 580, 220); }
       lanes(547, 256 + dy, 82, 33, 3, 2);
     }
-    const acc = Number(x.assist) || 0;
-    if (acc && !low) assist(250, 148, acc, limit && limit < 100 ? 100 : limit && limit < 120 ? 120 : 0, !!limit);
+    const acc = Number(x.assist) || 0, stw = (x.adas && x.adas.stw) || 'off';
+    if ((acc || stw !== 'off') && !low) assist(acc, stw);
     if (limit) sign(172, 352 + dy, 26, limit);
     // the speed: its figures ending at 294 on a bar, km/h beside on its own bar (the sign leaves the baseline in the middle)
     c.textBaseline = 'alphabetic';
