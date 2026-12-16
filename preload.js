@@ -264,6 +264,15 @@ function slowSignals(feed, v) {
     // Auto Hold's state (AK Cluster Layouts' AUTO H at the KOMBI's place): off, on, holding the car
     const AH = ['AUTOH_NICHT_AKTIVIERT', 'AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG_NICHT', 'AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG'];
     feed('de.bmw.chassis.VehicleStabilizationManagement', 'StandStillFunction', { statusAutoH: AH[v.autoHold | 0] || AH[0] });
+    // (1.28.3) the tyres as the car's TPMS sends them (AK HUD Info's tyre widget, rl_tyres.js): pressures in 0.1 bar,
+    // temperatures in °C + 40, each corner's field FLH, FRH, RLH, RRH; the target the panel's tyre pressure's 2.5 bar
+    if (v.tyres) {
+        const TPMS = 'de.bmw.infotainment.vehicle.TPMS', F = { FL: 'FLH', FR: 'FRH', RL: 'RLH', RR: 'RRH' };
+        const each = (pre, map, f) => Object.keys(F).reduce((m, c) => { if (typeof map[c] === 'number') m[pre + F[c]] = f(map[c]); return m; }, {});
+        feed(TPMS, 'statusTyrePressure', each('actualValuePressureTyre', v.tyres.p, (bar) => Math.round(bar * 10)));
+        feed(TPMS, 'statusTargetTyrePressure', each('targetPressureTyre', { FL: 2.5, FR: 2.5, RL: 2.5, RR: 2.5 }, (bar) => Math.round(bar * 10)));
+        feed(TPMS, 'statusTyreTemperature', each('actualValueTemperatureTyre', v.tyres.t, (c) => Math.round(c + 40)));
+    }
     // the speed limit and the cruise control as the head-up display gets them (DisplayDataServer.functionalLibraryData:
     // AK Cluster Layouts' and AK Cluster ID8's speed limit sign, Layouts' cruise set speed). The car fills
     // vSLISpeedValue (km/h / 5) only for a limit Speed Limit Assist has taken (ldmAdditionalSign TAKEOVER_SET) while the

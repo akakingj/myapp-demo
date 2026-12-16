@@ -163,6 +163,7 @@ styles=none
   - 방향지시등은 화면의 운전자 카메라 덮개 아래에만 켜집니다. 하우징 맨 위 칸은 방향지시등이 아니라서 비워 둡니다.
   - **연동**: 방향지시등 · 비상등은 깜빡이고, 밤이면 하향등 · 미등이 켜집니다. 센터 콘솔의 주차 브레이크(P), AUTO H, DSC OFF 버튼도 경고등과 연동됩니다.
   - 회전계 오른쪽의 AUTO H · 주차 브레이크(빨강) · 조향 시스템 경고등은 G20 계기판 사진의 순정 위치에 있습니다.
+  - 타이어 공기압 · 온도는 차처럼 `de.bmw.infotainment.vehicle.TPMS`(압력 0.1 bar, 온도 +40, 목표 2.5 bar)로도 보냅니다. 타이어 값을 TPMS에서 읽는 앱이 데모 값을 받습니다.
   - AUTO H를 켜면 앱에도 차처럼 `VehicleStabilizationManagement.StandStillFunction`(켜짐, 서 있으면 차를 붙잡는 중)을 보내고, 기어의 S · M은 `MDrive.dataDisplayGearbox`로 보냅니다. 계기판 앱이 화면 전체를 그리는 동안에는 데모의 순정 AUTO H 표시등을 숨깁니다(차에서도 순정 표시등은 앱 화면 아래에 있습니다).
 
 ### ADAS · 전방 카메라
