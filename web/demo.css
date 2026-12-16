@@ -350,3 +350,38 @@ body.real #cCockpit.off { display: contents !important; }
 #adasAdd button { padding: 3px 7px; }
 #roadSigns button { padding: 3px 7px; font-size: 12px; }
 #roadSigns button.on { background: #1f3550; border-color: var(--accent); color: #fff; }
+
+/* ---- (1.28.0) the panel: four tabs, the long lists folded, a calmer look (as a car's own menus: grouped
+   segments, one quiet accent, more room) ---- */
+:root { --accent: #5b93df; --on: #2a3a52; }
+#tabs { display: flex; position: sticky; top: 0; z-index: 3; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+#tabs button { flex: 1; border: 0; border-radius: 0; background: none; color: var(--dim); padding: 11px 4px 9px; font-size: 13px; border-bottom: 2px solid transparent; white-space: nowrap; }
+#tabs button:hover { color: var(--text); }
+#tabs button.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+#topbar { padding: 10px 16px; }
+#src { line-height: 1.45; }
+section { padding: 14px 16px 16px; }
+section h2 { font-size: 13.5px; font-weight: 600; margin-bottom: 10px; }
+.lbl { font-size: 11.5px; margin-top: 10px; }
+button, select, input[type=number], input[type=text] { border-radius: 7px; background: #1b2027; }
+/* a choice: one group, the chosen part lit */
+.seg2 { gap: 2px; padding: 2px; margin: 5px 0 4px; background: #0f1216; border: 1px solid var(--line); border-radius: 9px; width: fit-content; max-width: 100%; }
+.seg2 button { border: 0; background: transparent; border-radius: 7px; padding: 4px 11px; color: #b4bdc8; }
+.seg2 button:hover { background: #1b2027; color: var(--text); border: 0; }
+.seg2 button.on { background: var(--on); color: #fff; border: 0; }
+.seg2 > span { padding: 0 6px; }
+#vehmode button { padding: 5px 14px; }
+/* the folded lists */
+details.adv { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+details.adv > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--text); }
+details.adv > summary::-webkit-details-marker { display: none; }
+details.adv > summary::before { content: '\203A'; color: var(--dim); font-size: 16px; line-height: 1; width: 10px; transition: transform .15s; }
+details.adv[open] > summary::before { transform: rotate(90deg); }
+details.adv > summary .dim { font-size: 11px; }
+details.adv[open] > summary { margin-bottom: 6px; }
+.vgroup > div:first-child { color: var(--dim); font-weight: 600; letter-spacing: .02em; }
+#settings .sec { color: #9db3d0; }
+#ttList .tt.on, #roadSigns button.on { background: var(--on); border-color: transparent; }
+#ttList .tt i { color: #9db3d0; }
+.slider input[type=range] { accent-color: var(--accent); }
+#adasMap { max-width: 240px; }      /* (the road tab shorter) */

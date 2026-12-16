@@ -184,7 +184,7 @@ function overlay() {
   } else if (menuOnly()) {
     // an HMI-native screen (a menu): the HMI draws it on the car, the demo does not
     const m = topScreen(), btns = (m.items || []).filter((i) => i[0] === 'button').map((i) => i[2] || i[1]);
-    html = '<div>' + esc(m.title || m.name) + ': 차에서는 HMI가 직접 그리는 메뉴 화면입니다</div><div class="mono">패널 [앱] 칸의 HMI 메뉴에서 누르세요' +
+    html = '<div>' + esc(m.title || m.name) + ': 차에서는 HMI가 직접 그리는 메뉴 화면입니다</div><div class="mono">패널 [앱] 탭의 HMI 메뉴에서 누르세요' +
       (btns.length ? ': ' + esc(btns.join(' · ')) : '') + '</div>';
   }
   o.hidden = html === null;
@@ -401,7 +401,7 @@ function mapPicture() {
     el.classList.toggle('live', live);
     if (sel === '#map') el.classList.toggle('drawn', !!MAPKIND[eff]);
     if (sel === '#hudMap') el.classList.toggle('cp', eff === 'chairplay');
-    el.querySelector('.mapLabel').textContent = eff !== 'chairplay' ? mock : 'ChairPlay 창을 고르세요 (패널 > 지도 화면)';
+    el.querySelector('.mapLabel').textContent = eff !== 'chairplay' ? mock : 'ChairPlay 창을 고르세요 (패널 [표시] > 지도 화면)';
     if (v.srcObject !== (live ? mapStream : null)) { v.srcObject = live ? mapStream : null; if (live) v.play().catch(() => {}); }
   });
   $('#mapTvNote').textContent = Car.tv ? '계기판 앱이 턴뷰 카메라를 켰습니다 (ID8 · Layouts의 턴뷰 가운데): 지도 자리에 카메라가 나옵니다' : '';
@@ -438,7 +438,7 @@ function seg(box, items, onPick) {
 }
 const segSync = (box, v) => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(v)));
 function buildCar() {
-  $('#vehmode').querySelectorAll('button').forEach((b) => { b.onclick = () => send({ t: 'vehmode', mode: b.dataset.v }); });
+  $('#vehmode').querySelectorAll('button').forEach((b) => { b.onclick = () => { send({ t: 'vehmode', mode: b.dataset.v }); if (b.dataset.v === 'manual') $('#advVeh').open = true; }; });
   seg($('#stageSeg'), STAGES.map((s) => [s, s]), (v) => manualSet({ stage: v, gear: /^[DSM]$/.test(v) ? Math.max(1, Car.v.gear || 1) : 0 }));
   seg($('#modeSeg'), MODES, (v) => manualSet({ driveMode: v }, true));
   seg($('#kindSeg'), KINDS, (v) => send({ t: 'vtype', v }));
@@ -1216,6 +1216,20 @@ Road = makeRoad({ $, el, send, seg, segSync });
 if (S.signs) Road.signs(S.signs);
 buildCar();
 layout();
+// (1.28.0) the panel's tabs: only the sections of one shown; the last one looked at kept
+{
+  const KEY = 'mguDemo.tab', tabs = [...document.querySelectorAll('#tabs button')];
+  const show = (t) => {
+    tabs.forEach((b) => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    document.querySelectorAll('#panel > section[data-tab]').forEach((sec) => { sec.hidden = sec.dataset.tab !== t; });
+    try { localStorage.setItem(KEY, t); } catch (e) { /* not kept */ }
+  };
+  tabs.forEach((b) => { b.onclick = () => show(b.dataset.tab); });
+  let t = 'car';
+  try { t = localStorage.getItem(KEY) || 'car'; } catch (e) { /* the first */ }
+  show(tabs.some((b) => b.dataset.tab === t) ? t : 'car');
+}
+
 connect();
 requestAnimationFrame(raf);
 stage.focus();

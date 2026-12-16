@@ -155,8 +155,10 @@
     <span id="conn" class="pill">연결 중</span>
     <div id="src"></div>
   </div>
+  <!-- (1.28.0) the panel in four tabs; the last one looked at is kept -->
+  <nav id="tabs" role="tablist" aria-label="패널"><button data-tab="car" role="tab">차량</button><button data-tab="show" role="tab">표시</button><button data-tab="road" role="tab">도로 · ADAS</button><button data-tab="app" role="tab">앱</button></nav>
 
-  <section>
+  <section data-tab="car">
     <h2>차량 <span class="sub">모든 앱과 계기판이 이 값을 받습니다</span></h2>
     <div class="seg2" id="vehmode"><button data-v="auto">▶ 자동 주행</button><button data-v="manual">✋ 직접 조절</button><span id="phase" class="dim" style="align-self:center;font-size:11px"></span></div>
     <div class="lbl">차량 종류 <span class="dim" id="kindNote" style="font-size:11px"></span></div><div class="seg2" id="kindSeg"></div>
@@ -164,26 +166,34 @@
     <div class="lbl">주행 모드</div><div class="seg2" id="modeSeg"></div>
     <div class="lbl">방향지시등</div><div class="seg2" id="indSeg"></div>
     <div class="lbl">낮 / 밤 (조도 센서)</div><div class="seg2" id="nightSeg"></div>
+    <details class="adv" id="advVeh"><summary>차량 값 직접 보기 · 조절 <span class="dim">속도 · rpm · 엔진 · 온도 · 연료</span></summary>
+    <div id="sliders"></div>
+    </details>
+  </section>
+
+  <section data-tab="show">
+    <h2>지도 <span class="sub">계기판 지도 자리</span></h2>
     <div class="lbl">Waze 지도 <span class="dim" style="font-size:11px">Layouts가 정한 지도 자리</span></div><div class="seg2" id="wazeSeg"></div>
     <div class="lbl">지도 화면 <span class="dim" style="font-size:11px">계기판 지도 자리에 보일 그림 · 순정 지도와 턴뷰는 Waze 설정과 상관없이 나옵니다</span></div><div class="seg2" id="mapSrcSeg"></div>
     <div class="dim" id="mapTvNote" style="font-size:11px;color:#40c8ff"></div>
     <div class="row" id="mapPickRow"><button id="mapPick">ChairPlay 창 고르기</button><span id="mapPickNote" class="dim" style="font-size:11px"></span></div>
     <div class="row" data-needs="akakingj_cluster_layouts"><button id="mapView" title="AK Cluster Layouts: 둥근 계기 두 개 레이아웃의 가운데를 지도(Waze)로, 지도를 계기판에">계기판 가운데를 지도로</button></div>
-    <div id="sliders"></div>
   </section>
 
 
-  <section>
-    <h2>HUD · 계기판 경고등 <span class="sub">차의 설정과 표시등</span></h2>
+  <section data-tab="show">
+    <h2>HUD · 경고등 <span class="sub">차의 설정과 표시등</span></h2>
     <div class="lbl">HUD 보기 (차량 설정의 표시 크기)</div><div class="seg2" id="hudSizeSeg"></div>
     <div class="lbl">제한 속도 (표지판)</div><div class="seg2" id="limitSeg"></div>
     <div class="lbl">길 안내 중 <span class="dim" style="font-size:11px">켜면 HUD에 길 이름 · 화살표 · 차로 안내</span></div><div class="seg2" id="guideSeg"></div>
+    <details class="adv" id="advTt"><summary>경고등 · 표시등 <span class="dim">하나씩 켜기 · 전구 점검</span></summary>
     <div class="lbl">경고등 · 표시등 <span class="dim" style="font-size:11px">누르면 켜짐 · <i>연동</i>은 차량 값으로도 켜짐</span></div>
     <div class="row"><button id="ttAll" title="계기판의 전구 점검처럼 모두 켭니다">모두 켜기</button><button id="ttNone">모두 끄기</button></div>
     <div id="ttList"></div>
+    </details>
   </section>
 
-  <section>
+  <section data-tab="road">
     <h2>ADAS · 전방 카메라 <span class="sub">차 · 오토바이 · 사람이 어디 있는지</span></h2>
     <div class="dim" style="font-size:11px">차의 전방 카메라 신호로 보냅니다. 계기판 AK Cluster Layouts의 ADAS 테마가 어떻게 인식하는지 봅니다.</div>
     <div class="seg2" id="adasModeSeg"></div>
@@ -203,7 +213,7 @@
     <div class="row" data-needs="akakingj_cluster_layouts"><button id="adasView" title="AK Cluster Layouts: 레이아웃 ADAS, 설정 > ADAS 카메라 켬, 계기판에 표시">계기판을 ADAS 테마로</button></div>
   </section>
 
-  <section>
+  <section data-tab="road">
     <h2>도로 · 표지판 <span class="sub">카메라 표지판 · 공공데이터</span></h2>
     <div class="dim" style="font-size:11px">누르면 차가 그 표지판을 지나는 것처럼 전방 카메라 신호를 한 번 보냅니다. 계기판(AK Cluster Layouts, ID8)과 HUD(AK HUD Info)가 받습니다.</div>
     <div class="btns" id="roadSigns"></div>
@@ -224,7 +234,7 @@
     <div class="row" data-needs="akakingj_cluster_layouts akakingj_cluster_info"><button id="roadView" title="AK Cluster Layouts: 레이아웃 KO 1, 속도 표지판 · 주정차 금지 표지판 켬 / AK Cluster ID8: 속도 표지판 켬 / AK HUD Info: 과속카메라 · 도로 표지판 · 신호등과 그 남은 거리 켬">계기판 KO 1 + HUD 남은 거리 표시</button></div>
   </section>
 
-  <section>
+  <section data-tab="app">
     <h2>앱 <span id="status" class="pill">대기</span></h2>
     <div class="row"><span id="appname" class="dim">앱을 고르세요</span><span id="version" class="dim"></span></div>
     <div class="row">
@@ -237,17 +247,17 @@
     <pre id="builderr" hidden></pre>
   </section>
 
-  <section>
+  <section data-tab="app">
     <h2>앱 설정 <span class="sub">차에서 바꾸는 것과 같습니다</span></h2>
     <form id="settings" onsubmit="return false"><div class="dim">앱을 열면 그 앱의 설정이 여기 나옵니다.</div></form>
   </section>
 
-  <section>
+  <section data-tab="app">
     <h2>시동과 함께 켜지는 앱 <span class="sub">항상 실행</span></h2>
     <div id="bglist"></div>
   </section>
 
-  <section class="grow">
+  <section class="grow" data-tab="app">
     <h2>로그 <button id="clearlog" class="small">지우기</button></h2>
     <pre id="log"></pre>
   </section>
