@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.27.0';
+const DEMO_VERSION = '1.27.1';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -1241,6 +1241,8 @@ function vehOut() {
         engineOn: v.rpm > 300, boostTarget: Math.max(0, v.boostActual + 0.05), battMin: v.battTemp - 1, battMax: v.battTemp + 1,
         indicator: Veh.extra.indicator, night: !!Veh.extra.night, vtype: kind, typeEngine: K.typeEngine,
         limit: Veh.extra.limit | 0, assist: Veh.extra.assist | 0,
+        // (AUTO H on the console: on, and holding the car while it stands - demo/preload.js sends it as the car's StandStillFunction)
+        autoHold: (Veh.extra.tt || {}).autoH ? (v.speed < 1 ? 2 : 1) : 0,
         // (1.16.0) what the front camera sees now (demo/adas.js): demo/preload.js sends it as the camera's events
         adas: Veh.world || ADAS.world(Veh.extra.adas, Date.now()),
         tyres: { p: { FL: P - 0.02, FR: P, RL: P + 0.1, RR: P + 0.08 }, t: { FL: T - 1, FR: T, RL: T + 2, RR: T + 1 } },

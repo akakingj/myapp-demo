@@ -259,6 +259,11 @@ function slowSignals(feed, v) {
     // the engine's kind (kit/runtime/engine.js reads it for its Auto: petrol or diesel; a plug-in hybrid's: HYBRIDMOTOR)
     if (v.typeEngine) feed('de.bmw.infotainment.vehicle.Vehicle2', 'statusVehiclePartType', { typeEngine: v.typeEngine });
     if (mode) feed('de.bmw.infotainment.drivingexcitement.FES', 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: mode });
+    // the gearbox's programme (AK Cluster Layouts', Centre's and HUD Info's D / S / M letter): S and M as the car names them, else D
+    feed('de.bmw.infotainment.misc.MDrive', 'dataDisplayGearbox', { displayProgramGearbox: v.stage === 'S' ? 'S_MINUS_PROGRAMM' : v.stage === 'M' ? 'M_MINUS_PROGRAMM' : 0 });
+    // Auto Hold's state (AK Cluster Layouts' AUTO H at the KOMBI's place): off, on, holding the car
+    const AH = ['AUTOH_NICHT_AKTIVIERT', 'AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG_NICHT', 'AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG'];
+    feed('de.bmw.chassis.VehicleStabilizationManagement', 'StandStillFunction', { statusAutoH: AH[v.autoHold | 0] || AH[0] });
     // the speed limit and the cruise control as the head-up display gets them (DisplayDataServer.functionalLibraryData:
     // AK Cluster Layouts' and AK Cluster ID8's speed limit sign, Layouts' cruise set speed). The car fills
     // vSLISpeedValue (km/h / 5) only for a limit Speed Limit Assist has taken (ldmAdditionalSign TAKEOVER_SET) while the

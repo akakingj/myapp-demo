@@ -676,6 +676,9 @@ const Cluster = (() => {
     else note.style.display = 'none';
     $('#mock').style.display = $('#mockTop').style.display = panelOn ? 'none' : '';
     $('#map').classList.toggle('stock', !panelOn);       // (1.25.0: the stock cluster shows the slot's middle 746 of 1088)
+    // (the KOMBI draws its AUTO H under the apps' layers: over a layout only the layout's own word - AK Cluster Layouts' auto_hold.js -
+    // shows, the stand-in light only on the stock cluster)
+    const ah = document.querySelector('#telltaleView g[data-k="autoH"]'); if (ah) ah.style.display = panelOn ? 'none' : '';
     const used = new Set([...px.keys()]);
     Object.values(R).forEach((r) => r && r.forget(used));
     imgCache.forEach((e, k) => { if (!used.has(k)) imgCache.delete(k); });
