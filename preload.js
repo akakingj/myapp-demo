@@ -250,8 +250,14 @@ function slowSignals(feed, v) {
     feed('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', {
         range: num(v.frange) ? Math.max(0, Math.min(4094, Math.round(v.frange))) : 4095,
         fluidLevelFuelTank: num(v.fuelPct) ? Math.max(0, Math.min(254, Math.round(TANK_L * v.fuelPct / 100))) : 255,
-        mileageKilometre: ODO_KM,
+        mileageKilometre: num(v.odo) ? Math.max(0, Math.min(16777214, Math.floor(v.odo))) : ODO_KM,
     });
+    // (1.29.0) the trip computer's distance (km, 16 bits: past 65,535 it starts again, 0xFFFF none) and driving time
+    if (num(v.trip)) {
+        const min = num(v.tripMin) ? Math.max(0, v.tripMin | 0) : 0;
+        feed('de.bmw.infotainment.KombiIF', 'statusBordcomputerTravelData', { wayPassed: v.trip < 0 ? 0xFFFF : Math.floor(v.trip) % 65536,
+            rideDurationHours: Math.floor(min / 60), rideDurationMinutes: min % 60 });
+    }
     feed('de.bmw.infotainment.KombiIF', 'statusBordcomputerAverage', { consumptionAverage1BC1: Math.round(AVG_L100 * 10), statusUnitOfMeasurementConsumptionBC: 'VERBRAUCH_IN_L_S_100KM' });
     if (num(v.erange)) feed('de.bmw.infotainment.KombiIF', 'displayRangeElectricVehicle', { displayRangeElectricVehicle: Math.max(0, Math.round(v.erange)) });
     if (num(v.outside)) feed('de.bmw.infrastructure.EnvironmentalInformation', 'ExteriorTemperature', { temperatureExterior: Math.max(0, Math.min(254, Math.round((v.outside + 40) / 0.5))) });

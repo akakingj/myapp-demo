@@ -385,3 +385,6 @@ details.adv[open] > summary { margin-bottom: 6px; }
 #ttList .tt i { color: #9db3d0; }
 .slider input[type=range] { accent-color: var(--accent); }
 #adasMap { max-width: 240px; }      /* (the road tab shorter) */
+.distRow label { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; }
+.distRow input { width: 92px; }
+#tripH, #tripM { width: 56px; }

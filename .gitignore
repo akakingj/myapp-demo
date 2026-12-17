@@ -5,3 +5,7 @@ launcher/src/
 launcher/data/
 demo_repos.txt
 github_token.txt
+# what launcher/make_exe.cmd makes beside it (the exe, portable Node.js and Python)
+launcher/MGU_Demo.exe
+launcher/node/
+launcher/python/

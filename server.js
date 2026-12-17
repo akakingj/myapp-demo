@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.28.3';
+const DEMO_VERSION = '1.29.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -812,6 +812,12 @@ function onPage(ws, m) {
         if (m.k === 'hudSize' && ['full', 'low'].indexOf(m.v) < 0) break;
         if (m.k === 'limit' && [0, 30, 50, 60, 80, 100, 120].indexOf(m.v) < 0) break;
         if (m.k === 'assist' && [0, 60, 90, 120].indexOf(m.v) < 0) break;
+        // (1.29.0) the odometer and the trip computer's distance and driving time, as the panel sets them (a trip of -1:
+        // no value, as the car sends for "since delivery"; past 65,535 km it is sent wrapped, as the car's 16 bits)
+        if (m.k === 'odo' && !(Number.isFinite(m.v) && m.v >= 0 && m.v < 2000000)) break;
+        if (m.k === 'trip' && !(Number.isFinite(m.v) && (m.v === -1 || (m.v >= 0 && m.v < 2000000)))) break;
+        if (m.k === 'tripMin' && !(Number.isInteger(m.v) && m.v >= 0 && m.v < 60000)) break;
+        if (m.k === 'odo' || m.k === 'trip') m.v = m.v === -1 ? -1 : Math.round(m.v * 10) / 10;
         if (Object.prototype.hasOwnProperty.call(EXTRA0, m.k) && typeof m.v === typeof EXTRA0[m.k]) {
             if (m.k === 'indicator' && ['off', 'left', 'right', 'both'].indexOf(m.v) < 0) break;
             if (m.k === 'vtype') break;
@@ -1005,7 +1011,7 @@ const VEH0 = { pedal: 0, throttle: 3, speed: 0, rpm: 750, gear: 0, stage: 'P', d
     oil: 96, coolant: 90, gearbox: 78, iat: 31, outside: 20, fuelPct: 55, frange: 520, steer: 0, yaw: 0, gLat: 0, gLong: 0, tyreP: 2.5, tyreT: 25, soc: 70, kw: 0, battTemp: 26, erange: 30 };
 const ADAS = require('./adas');
 const ROAD = require('./road');
-const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
+const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() , odo: 12345, trip: 123.4, tripMin: 95 };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
 /* ---------------- the car's kind: petrol, diesel, an M car, a plug-in hybrid ----------------
  * The Car profile's Engine decides (every app follows it); left to Auto, the demo's own (EXTRA vtype), which the car's
  * signals then say (Vehicle2 typeEngine, a plug-in hybrid's drive mode names and battery: demo/preload.js). The panel's
@@ -1163,8 +1169,26 @@ function guideStep(r, now) {
     return n.on ? { state: 'ACTIVE', dart: turnDart(n), nav } : { state: 'INACTIVE', dart: {}, nav };
 }
 /** each tick: the auto round of signs, the drive's position (once a second), a bump's own sign, the drive's light */
+/* (1.29.0) the odometer and the trip as the car counts them: the road driven (by 0.1 km), the driving time while the
+   engine runs (by the minute); kept in car.json with the panel's figures */
+const Dist = { km: 0, sec: 0 };
+function distStep(dt) {
+    const x = Veh.extra, v = Veh.v;
+    Dist.km += Math.max(0, Number(v.speed) || 0) / 3600 * dt;
+    if (Dist.km >= 0.1) {
+        const s = Math.floor(Dist.km * 10) / 10;
+        Dist.km -= s;
+        x.odo = Math.round(((Number(x.odo) || 0) + s) * 10) / 10;
+        if (x.trip >= 0) x.trip = Math.round((x.trip + s) * 10) / 10;
+    }
+    if ((Number(v.rpm) || 0) > 300) {
+        Dist.sec += dt;
+        if (Dist.sec >= 60) { Dist.sec -= 60; x.tripMin = Math.min(59999, (x.tripMin | 0) + 1); }
+    }
+}
 function roadStep(dt, now) {
     const r = Veh.extra.road;
+    distStep(dt);
     if (r.auto && now - Road.signAt >= ROAD.AUTO_MS) {
         Road.signAt = now;
         const [type, side] = ROAD.AUTO_SIGNS[Road.autoI++ % ROAD.AUTO_SIGNS.length];
@@ -1241,6 +1265,7 @@ function vehOut() {
         engineOn: v.rpm > 300, boostTarget: Math.max(0, v.boostActual + 0.05), battMin: v.battTemp - 1, battMax: v.battTemp + 1,
         indicator: Veh.extra.indicator, night: !!Veh.extra.night, vtype: kind, typeEngine: K.typeEngine,
         limit: Veh.extra.limit | 0, assist: Veh.extra.assist | 0,
+        odo: Veh.extra.odo, trip: Veh.extra.trip, tripMin: Veh.extra.tripMin,
         // (AUTO H on the console: on, and holding the car while it stands - demo/preload.js sends it as the car's StandStillFunction)
         autoHold: (Veh.extra.tt || {}).autoH ? (v.speed < 1 ? 2 : 1) : 0,
         // (1.16.0) what the front camera sees now (demo/adas.js): demo/preload.js sends it as the camera's events

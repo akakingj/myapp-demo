@@ -166,6 +166,12 @@
     <div class="lbl">주행 모드</div><div class="seg2" id="modeSeg"></div>
     <div class="lbl">방향지시등</div><div class="seg2" id="indSeg"></div>
     <div class="lbl">낮 / 밤 (조도 센서)</div><div class="seg2" id="nightSeg"></div>
+    <!-- (1.29.0) the odometer and the trip computer, each set here; both go on as the car drives -->
+    <div class="lbl">주행거리 <span class="dim" style="font-size:11px">달리면 늘어납니다 · 트립 시간은 시동이 걸려 있는 동안</span></div>
+    <div class="row distRow"><label>ODO <input type="number" id="odoIn" min="0" max="1999999" step="1"> km</label>
+      <label>트립 <input type="number" id="tripIn" min="0" max="1999999" step="0.1" placeholder="값 없음"> km</label></div>
+    <div class="row distRow"><label>트립 시간 <input type="number" id="tripH" min="0" max="999" step="1"> 시간 <input type="number" id="tripM" min="0" max="59" step="1"> 분</label></div>
+    <div class="row"><button id="tripZero" title="트립 거리와 시간을 0으로">트립 0으로</button><button id="tripWrap" title="65,535 km를 곧 넘기는 트립 (차처럼 16비트: 넘으면 0부터)">트립 65,530 km</button><button id="tripNone" title="출고 후처럼 차가 트립 값을 보내지 않음 (0xFFFF)">트립 값 없음</button></div>
     <details class="adv" id="advVeh"><summary>차량 값 직접 보기 · 조절 <span class="dim">속도 · rpm · 엔진 · 온도 · 연료</span></summary>
     <div id="sliders"></div>
     </details>

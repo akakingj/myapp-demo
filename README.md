@@ -36,6 +36,17 @@ BMW iDrive 7(MGU)용 커스텀 앱을 **PC에서 차처럼** 돌려 보는 데�
 
 런처(`mgu_demo_update.js`)는 받은 데모의 최신판으로 스스로 바뀌므로 파일을 다시 받을 일은 거의 없습니다.
 
+**exe로 실행하기**
+- `launcher` 폴더의 `make_exe.cmd`와 `MGU_Demo.cs`도 같은 폴더에 받아 `make_exe.cmd`를 한 번 실행하면 옆에
+  **`MGU_Demo.exe`**가 생깁니다. 그다음부터는 bat 대신 exe를 더블클릭하면 됩니다.
+- exe는 옆의 `mgu_demo.bat`을 그대로 실행하므로, **실행할 때마다 데모와 고른 저장소의 최신 코드를 먼저 받고** 데모를 켭니다.
+- 만들 때 아무것도 내려받지 않습니다: 윈도우 10 / 11에 들어 있는 .NET Framework 4의 C# 컴파일러(`csc.exe`)로
+  `MGU_Demo.cs`를 컴파일합니다. 소스가 함께 있으니 무엇을 하는지 직접 볼 수 있습니다.
+- **`make_exe.cmd portable`**: Node.js(최신 22 LTS, nodejs.org의 SHA-256 확인)를 `node\`에, Python 3.12(embeddable zip)를
+  `python\`에 함께 받아 둡니다(약 40 MB). exe가 이것을 먼저 쓰므로 Node.js · Python을 설치하지 않은 PC에서도 폴더째
+  복사해서 돌릴 수 있습니다. 없으면 PC에 설치된 것을 씁니다.
+- 다른 사람에게 폴더를 줄 때는 `github_token.txt`를 빼세요.
+
 ## 저장소 바꾸기
 
 `demo_repos.txt`를 메모장으로 고칩니다. 지우면 다음 실행 때 처음처럼 다시 묻습니다.
@@ -119,7 +130,7 @@ styles=none
 
 | 탭 | 들어 있는 것 |
 |---|---|
-| **차량** | 자동 주행 / 직접 조절, 차량 종류, 기어, 주행 모드, 방향지시등, 낮 / 밤. 접힌 **차량 값 직접 보기 · 조절**에 슬라이더 (직접 조절을 누르면 저절로 펼침) |
+| **차량** | 자동 주행 / 직접 조절, 차량 종류, 기어, 주행 모드, 방향지시등, 낮 / 밤, 주행거리 · 트립. 접힌 **차량 값 직접 보기 · 조절**에 슬라이더 (직접 조절을 누르면 저절로 펼침) |
 | **표시** | 지도(Waze 지도, 지도 화면, ChairPlay), HUD(보기 크기, 제한 속도, 길 안내). 접힌 **경고등 · 표시등** |
 | **도로 · ADAS** | 전방 카메라, 신호등, 차선, 주행 보조, 도로 표지판, 공공데이터 주행, 길 안내 경로 카메라 |
 | **앱** | 홈 · 뒤로 · 다시 빌드, 앱 순서, 앱 설정, 시동과 함께 켜지는 앱, 로그 |
@@ -136,6 +147,13 @@ styles=none
 - **차량 종류**: 가솔린 · 디젤 · M · 하이브리드. 종류에 맞게 rpm, 변속, 부스트 등이 달라집니다.
   - 앱들이 함께 읽는 차량 공통 설정(`/dev/shm/car-profile.json`)의 엔진 값과 같습니다.
 - **기어 · 주행 모드 · 방향지시등(끔 / 왼쪽 / 오른쪽 / 비상등) · 낮 / 밤(조도 센서)**: 차의 신호(Light 등)로 나갑니다.
+- **주행거리 · 트립**: **ODO**(누적 주행거리, km)와 **트립**(트립 컴퓨터의 주행거리 km와 트립 시간)을 따로 넣을 수 있습니다.
+  - 차처럼 `KombiIF.statusRangeTankStatus.mileageKilometre`와 `KombiIF.statusBordcomputerTravelData`(`wayPassed`,
+    `rideDurationHours` · `rideDurationMinutes`)로 보냅니다.
+  - 달리면 둘 다 0.1 km씩 늘고, 트립 시간은 시동이 걸려 있는 동안 늡니다. 값은 데모 데이터 폴더의 `car.json`에 남습니다.
+  - **트립 0으로**: 트립과 트립 시간 0.
+  - **트립 65,530 km**: 차의 트립 값(16비트)이 65,535 km를 넘어 0부터 다시 세는 것을 바로 시험합니다(조금 달리면 넘어감).
+  - **트립 값 없음**: 차가 값을 모를 때처럼 `0xFFFF`를 보냅니다.
 - **Waze 지도**: 안 씀 / 계기판에 / HUD에. 계기판 앱이 읽는 Waze 상태 파일(`/run/waze-on-cluster/status.json`)을 씁니다.
   - 지도 자리에 무엇이 보일지는 **지도 화면**에서 고릅니다: Waze · 순정 지도 · 턴뷰 카메라 · ChairPlay 창 (아래 "지도").
 
@@ -310,6 +328,7 @@ ChairPlay의 코드는 쓰지 않습니다.
 | `catalog.json` | 데모 차의 신호 목록: 앱의 `survey-signals.json`을 만들 때 씀 |
 | `web/` | 페이지: 중앙 화면, 계기판, HUD(`hud.js`), 지도 자리의 그림(`mapview.js`), 운전석(`cockpit.js`), 패널(`demo.js`, `adas.js`, `road.js`) |
 | `launcher/` | `mgu_demo.bat`, `mgu_demo_update.js`: 저장소 고르기(`demo_repos.txt`), 최신 코드 받기, 데모 시작 |
+| `launcher/make_exe.cmd`, `MGU_Demo.cs` | `MGU_Demo.exe` 만들기 (`portable`: Node.js · Python을 옆에 받기) |
 
 직접 실행:
 

@@ -453,6 +453,15 @@ function buildCar() {
   mapPicture();
   seg($('#indSeg'), INDS, (v) => send({ t: 'extra', k: 'indicator', v }));
   seg($('#nightSeg'), NIGHTS, (v) => send({ t: 'extra', k: 'night', v }));
+  // (1.29.0) the odometer and the trip: each sent as it is changed (an empty trip: no value)
+  const put = (k, v) => send({ t: 'extra', k, v });
+  $('#odoIn').onchange = (e) => { const n = Number(e.target.value); if (e.target.value !== '' && n >= 0) put('odo', n); };
+  $('#tripIn').onchange = (e) => { const n = Number(e.target.value); put('trip', e.target.value === '' ? -1 : Math.max(0, n)); };
+  const tripTime = () => { const h = Math.max(0, Number($('#tripH').value) | 0), m = Math.max(0, Math.min(59, Number($('#tripM').value) | 0)); put('tripMin', Math.min(59999, h * 60 + m)); };
+  $('#tripH').onchange = tripTime; $('#tripM').onchange = tripTime;
+  $('#tripZero').onclick = () => { put('trip', 0); put('tripMin', 0); };
+  $('#tripWrap').onclick = () => { put('trip', 65530); put('tripMin', 6000); };
+  $('#tripNone').onclick = () => put('trip', -1);
   const box = $('#sliders');
   SLIDERS.forEach(([group, list]) => {
     const g = el('div', { className: 'vgroup', id: 'vg-' + group }, el('div', { textContent: group }));
@@ -497,6 +506,12 @@ function syncCar() {
   $('#phase').textContent = Car.mode === 'auto' ? (PHASE_KO[Car.phase] || '') : '';
   segSync($('#stageSeg'), Car.v.stage); segSync($('#modeSeg'), Car.v.driveMode); segSync($('#wazeSeg'), Car.extra.waze);
   segSync($('#indSeg'), Car.extra.indicator || 'off'); segSync($('#nightSeg'), !!Car.extra.night);
+  { // (the odometer and the trip as they go on; a box being typed in is left alone)
+    const x = Car.extra, set = (id, v) => { const e = $(id); if (e && document.activeElement !== e && e.value !== String(v)) e.value = v; };
+    if (typeof x.odo === 'number') set('#odoIn', Math.floor(x.odo));
+    if (typeof x.trip === 'number') set('#tripIn', x.trip < 0 ? '' : x.trip.toFixed(1));
+    if (typeof x.tripMin === 'number') { set('#tripH', Math.floor(x.tripMin / 60)); set('#tripM', x.tripMin % 60); }
+  }
   segSync($('#kindSeg'), Car.kind || 'petrol');
   segSync($('#hudSizeSeg'), Car.extra.hudSize || 'full'); segSync($('#limitSeg'), Car.extra.limit === undefined ? 60 : Car.extra.limit); segSync($('#guideSeg'), Car.extra.guiding === true); segSync($('#assistSeg'), Number(Car.extra.assist) || 0);
   $('#kindNote').textContent = Car.kindFrom === 'profile' ? '카프로필 엔진 설정대로' : '카프로필 엔진: 자동 (데모 차량 신호로 감지)';
