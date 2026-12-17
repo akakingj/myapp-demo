@@ -259,9 +259,9 @@ details.sub[open] > summary { color: var(--text); }
 .ck-ctl.cw .ck-turn .cw, .ck-ctl.ccw .ck-turn .ccw { opacity: 1; transition: none; }
 /* (1.29.1) the driving assistant's button on the wheel's left spoke: its light green when on */
 .ck-sa { cursor: pointer; }
-.ck-sa > rect:first-child { fill: #23272e; stroke: #0b0c0e; stroke-width: .8; transition: fill .1s; }
-.ck-sa:hover > rect:first-child { fill: #2d333b; }
-.ck-sa.hit > rect:first-child { fill: #3d9cff; }
+.ck-sa .ck-sa-face { fill: #23272e; stroke: #0b0c0e; stroke-width: .8; transition: fill .1s; }
+.ck-sa:hover .ck-sa-face { fill: #2d333b; }
+.ck-sa.hit .ck-sa-face { fill: #3d9cff; }
 .ck-sa .ck-sa-ico { stroke: #aeb5bf; }
 .ck-sa .ck-sa-led { fill: #3a4049; }
 .ck-sa.on .ck-sa-led { fill: #56d24a; }

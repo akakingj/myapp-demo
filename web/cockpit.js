@@ -33,11 +33,12 @@ const WHEEL = `
     <!-- (1.29.1) the driving assistant's button on the left spoke: the cruise control and the steering assist together
          (an original drawing: a small wheel between two lane lines, a light above it) -->
     <g class="ck-sa" data-btn="semi">
-      <rect x="-80" y="-9" width="27" height="19" rx="4"/>
-      <rect class="ck-sa-led" x="-70.5" y="-7" width="8" height="2" rx="1"/>
+      <!-- (1.29.3) the button follows the spoke: the same curves a little inside it, from the rim to the pad -->
+      <path class="ck-sa-face" d="M -80 -3.2 C -64 -6.4 -52 -9.6 -42.5 -8.6 Q -40.6 -8.4 -40.5 -6.5 L -39.8 8.6 Q -39.7 10.6 -41.7 10.8 C -52 12 -65 11.2 -80 9 Q -82 8.7 -82 6.8 L -82 -1 Q -82 -2.8 -80 -3.2 Z"/>
+      <rect class="ck-sa-led" x="-64.5" y="-6.4" width="8" height="1.8" rx=".9"/>
       <g class="ck-sa-ico" fill="none" stroke-width="1.3" stroke-linecap="round">
-        <path d="M -75 6 L -72.5 -2.5 M -58 6 L -60.5 -2.5"/>
-        <circle cx="-66.5" cy="2" r="3.6"/><path d="M -70.1 2 L -62.9 2 M -66.5 2 L -66.5 5.6"/>
+        <path d="M -69.5 7 L -67 -2 M -52.5 7 L -55 -2"/>
+        <circle cx="-61" cy="2.3" r="3.6"/><path d="M -64.6 2.3 L -57.4 2.3 M -61 2.3 L -61 5.9"/>
       </g>
     </g>
     <!-- the pad -->
