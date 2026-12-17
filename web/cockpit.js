@@ -31,8 +31,18 @@ const WHEEL = `
     <path d="M -28 30 L -16 87 L 16 87 L 28 30 L 13 34 L 0 66 L -13 34 Z" fill="url(#ckSpoke)" stroke="#0b0c0e"/>
     <!-- buttons on the spokes -->
     <g fill="#262a31" stroke="#0b0c0e" stroke-width=".8">
-      <rect x="-76" y="-4" width="11" height="8" rx="2.5"/><rect x="-62" y="-6" width="11" height="8" rx="2.5"/><rect x="-62" y="5" width="11" height="8" rx="2.5"/><rect x="-48" y="-1" width="9" height="9" rx="4.5"/>
+      <rect x="-48" y="-1" width="9" height="9" rx="4.5"/>
       <rect x="65" y="-4" width="11" height="8" rx="2.5"/><rect x="51" y="-6" width="11" height="8" rx="2.5"/><rect x="51" y="5" width="11" height="8" rx="2.5"/><rect x="39" y="-1" width="9" height="9" rx="4.5"/>
+    </g>
+    <!-- (1.29.1) the driving assistant's button on the left spoke: the cruise control and the steering assist together
+         (an original drawing: a small wheel between two lane lines, a light above it) -->
+    <g class="ck-sa" data-btn="semi">
+      <rect x="-80" y="-9" width="27" height="19" rx="4"/>
+      <rect class="ck-sa-led" x="-70.5" y="-7" width="8" height="2" rx="1"/>
+      <g class="ck-sa-ico" fill="none" stroke-width="1.3" stroke-linecap="round">
+        <path d="M -75 6 L -72.5 -2.5 M -58 6 L -60.5 -2.5"/>
+        <circle cx="-66.5" cy="2" r="3.6"/><path d="M -70.1 2 L -62.9 2 M -66.5 2 L -66.5 5.6"/>
+      </g>
     </g>
     <!-- the pad -->
     <path d="M -38 -22 C -38 -36 -26 -40 0 -40 C 26 -40 38 -36 38 -22 L 34 22 C 32 36 18 42 0 42 C -18 42 -32 36 -34 22 Z" fill="url(#ckPad)" stroke="#07080a" stroke-width="1.5"/>
@@ -164,6 +174,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
   const ctlCard = card('ck-ctl', '센터 콘솔 · 기어 · iDrive 컨트롤러', CONSOLE, el('div', { className: 'ck-foot' }, gearOut, el('span', { className: 'ck-sep', textContent: '|' }), ctlOut));
   box.replaceChildren(wheelCard, pedalCard, ctlCard);
 
+  const wheelSA = wheelCard.querySelector('.ck-sa');
   const wheelRot = wheelCard.querySelector('.ck-rot'), knob = ctlCard.querySelector('.ck-knob'), knobRot = ctlCard.querySelector('.ck-knob .ck-rot');
   const lever = ctlCard.querySelector('.ck-lever');
   const accel = pedalCard.querySelector('.ck-accel .ck-mv'), brake = pedalCard.querySelector('.ck-brake .ck-mv');
@@ -175,6 +186,9 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
     const steer = K.hand.steer !== null ? K.hand.steer : Number(v.steer) || 0;
     wheelRot.style.transform = `rotate(${steer}deg)`;
     wheelOut.textContent = '조향각 ' + (steer > 0 ? '+' : '') + Math.round(steer) + '°' + (Math.abs(steer) < 3 ? ' (직진)' : steer < 0 ? ' (왼쪽)' : ' (오른쪽)');
+    const semi = (Number(x.assist) || 0) > 0 || ((x.adas && x.adas.stw) || 'off') !== 'off';
+    wheelSA.classList.toggle('on', semi);
+    if (semi) wheelOut.textContent += ' · 반자율 켬';
     const ind = x.indicator || 'off';
     indL.classList.toggle('on', ind === 'left' || ind === 'both'); indR.classList.toggle('on', ind === 'right' || ind === 'both');
     const p = K.hand.pedal !== null ? K.hand.pedal : clamp(Number(v.pedal) || 0, 0, 100);
@@ -245,6 +259,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
     let last = 0;
     const set = (deg) => { K.hand.steer = clamp(Math.round(deg), -450, 450); veh(); const t = performance.now(); if (t - last > 40) { last = t; manualSet({ steer: K.hand.steer }); } };
     drag(svg, (e) => {
+      if (e.target.closest && e.target.closest('.ck-sa')) return null;
       const a0 = Math.atan2(local(svg, e).y, local(svg, e).x), s0 = Number(car.v.steer) || 0;
       let prev = a0, acc = 0;
       return {
@@ -252,7 +267,17 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
         end: () => { if (K.hand.steer !== null) manualSet({ steer: K.hand.steer }); K.hand.steer = null; },
       };
     });
-    svg.addEventListener('dblclick', () => { manualSet({ steer: 0 }); veh(); });
+    svg.addEventListener('dblclick', (e) => { if (e.target.closest && e.target.closest('.ck-sa')) return; manualSet({ steer: 0 }); veh(); });
+    // (1.29.1) the driving assistant: the cruise control and the steering assist on together, pressed again both off.
+    // The set speed: the panel's (60 · 90 · 120) nearest the speed now
+    wheelSA.append(Object.assign(document.createElementNS(NS, 'title'), { textContent: '반자율주행: 크루즈 + 조향 보조를 한 번에 켜고 끔' }));
+    wheelSA.addEventListener('click', () => {
+      const x = car.extra || {}, on = (Number(x.assist) || 0) > 0 || ((x.adas && x.adas.stw) || 'off') !== 'off';
+      const kmh = Number(car.v.speed) || 0, set = on ? 0 : [60, 90, 120].reduce((a, b) => (Math.abs(b - kmh) < Math.abs(a - kmh) ? b : a));
+      send({ t: 'extra', k: 'assist', v: set });
+      send({ t: 'adas', op: 'stw', v: on ? 'off' : 'green' });
+      wheelSA.classList.add('hit'); setTimeout(() => wheelSA.classList.remove('hit'), 220);
+    });
     indL.onclick = () => send({ t: 'extra', k: 'indicator', v: (car.extra || {}).indicator === 'left' ? 'off' : 'left' });
     indR.onclick = () => send({ t: 'extra', k: 'indicator', v: (car.extra || {}).indicator === 'right' ? 'off' : 'right' });
   }
