@@ -29,11 +29,7 @@ const WHEEL = `
     <path d="M -86 -6 C -64 -10 -48 -14 -34 -12 L -32 14 C -50 16 -66 14 -86 12 Z" fill="url(#ckSpoke)" stroke="#0b0c0e"/>
     <path d="M 86 -6 C 64 -10 48 -14 34 -12 L 32 14 C 50 16 66 14 86 12 Z" fill="url(#ckSpoke)" stroke="#0b0c0e"/>
     <path d="M -28 30 L -16 87 L 16 87 L 28 30 L 13 34 L 0 66 L -13 34 Z" fill="url(#ckSpoke)" stroke="#0b0c0e"/>
-    <!-- buttons on the spokes -->
-    <g fill="#262a31" stroke="#0b0c0e" stroke-width=".8">
-      <rect x="-48" y="-1" width="9" height="9" rx="4.5"/>
-      <rect x="65" y="-4" width="11" height="8" rx="2.5"/><rect x="51" y="-6" width="11" height="8" rx="2.5"/><rect x="51" y="5" width="11" height="8" rx="2.5"/><rect x="39" y="-1" width="9" height="9" rx="4.5"/>
-    </g>
+    <!-- (1.29.2) no other buttons on the spokes: only the cruise control's on the left -->
     <!-- (1.29.1) the driving assistant's button on the left spoke: the cruise control and the steering assist together
          (an original drawing: a small wheel between two lane lines, a light above it) -->
     <g class="ck-sa" data-btn="semi">
