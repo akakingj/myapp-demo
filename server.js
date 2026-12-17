@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.29.3';
+const DEMO_VERSION = '1.30.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -811,7 +811,11 @@ function onPage(ws, m) {
         if (m.k === 'tt' || m.k === 'adas' || m.k === 'road') break;
         if (m.k === 'hudSize' && ['full', 'low'].indexOf(m.v) < 0) break;
         if (m.k === 'limit' && [0, 30, 50, 60, 80, 100, 120].indexOf(m.v) < 0) break;
-        if (m.k === 'assist' && [0, 60, 90, 120].indexOf(m.v) < 0) break;
+        /* G20_DEMO_ACC_1 */
+        if (m.k === 'assist' && !(Number.isInteger(m.v) && (m.v === 0 || (m.v >= 30 && m.v <= 210)))) break;
+        if (m.k === 'assistResume' && !(Number.isInteger(m.v) && m.v >= 30 && m.v <= 210)) break;
+        if (m.k === 'assistGap' && !(Number.isInteger(m.v) && m.v >= 1 && m.v <= 4)) break;
+        if (m.k === 'assistGapControl') break; // internal simulator flag, changed only by selecting a gap
         // (1.29.0) the odometer and the trip computer's distance and driving time, as the panel sets them (a trip of -1:
         // no value, as the car sends for "since delivery"; past 65,535 km it is sent wrapped, as the car's 16 bits)
         if (m.k === 'odo' && !(Number.isFinite(m.v) && m.v >= 0 && m.v < 2000000)) break;
@@ -821,7 +825,10 @@ function onPage(ws, m) {
         if (Object.prototype.hasOwnProperty.call(EXTRA0, m.k) && typeof m.v === typeof EXTRA0[m.k]) {
             if (m.k === 'indicator' && ['off', 'left', 'right', 'both'].indexOf(m.v) < 0) break;
             if (m.k === 'vtype') break;
-            Veh.extra[m.k] = m.v; writeWaze(); vehSend(); toPages(vehMsg());
+            Veh.extra[m.k] = m.v;
+            if (m.k === 'assist' && m.v > 0) Veh.extra.assistResume = m.v;
+            if (m.k === 'assistGap') Veh.extra.assistGapControl = true;
+            writeWaze(); vehSend(); toPages(vehMsg());
         }
         break;
     // the page's renderer found a malformed message: end the connection as the car's daemon does
@@ -1011,7 +1018,7 @@ const VEH0 = { pedal: 0, throttle: 3, speed: 0, rpm: 750, gear: 0, stage: 'P', d
     oil: 96, coolant: 90, gearbox: 78, iat: 31, outside: 20, fuelPct: 55, frange: 520, steer: 0, yaw: 0, gLat: 0, gLong: 0, tyreP: 2.5, tyreT: 25, soc: 70, kw: 0, battTemp: 26, erange: 30 };
 const ADAS = require('./adas');
 const ROAD = require('./road');
-const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() , odo: 12345, trip: 123.4, tripMin: 95 };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
+const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, assistResume: 60, assistGap: 2, assistGapControl: false, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() , odo: 12345, trip: 123.4, tripMin: 95 };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
 /* ---------------- the car's kind: petrol, diesel, an M car, a plug-in hybrid ----------------
  * The Car profile's Engine decides (every app follows it); left to Auto, the demo's own (EXTRA vtype), which the car's
  * signals then say (Vehicle2 typeEngine, a plug-in hybrid's drive mode names and battery: demo/preload.js). The panel's
@@ -1265,6 +1272,7 @@ function vehOut() {
         engineOn: v.rpm > 300, boostTarget: Math.max(0, v.boostActual + 0.05), battMin: v.battTemp - 1, battMax: v.battTemp + 1,
         indicator: Veh.extra.indicator, night: !!Veh.extra.night, vtype: kind, typeEngine: K.typeEngine,
         limit: Veh.extra.limit | 0, assist: Veh.extra.assist | 0,
+        assistGap: Veh.extra.assistGap,
         odo: Veh.extra.odo, trip: Veh.extra.trip, tripMin: Veh.extra.tripMin,
         // (AUTO H on the console: on, and holding the car while it stands - demo/preload.js sends it as the car's StandStillFunction)
         autoHold: (Veh.extra.tt || {}).autoH ? (v.speed < 1 ? 2 : 1) : 0,
@@ -1289,13 +1297,41 @@ function sigOf() {
 }
 function vehSendTo(ch) { if (ch && ch.connected) { try { ch.send({ t: 'veh', v: vehOut() }); ch.send({ t: 'sig', mode: 'manual', v: sigOf() }); } catch (e) { /* gone */ } } }
 function vehSend() { const m = { t: 'veh', v: vehOut() }, g = { t: 'sig', mode: 'manual', v: sigOf() }; children().forEach((c) => { try { c.send(m); c.send(g); } catch (e) { /* gone */ } }); }
+// The following adjustment is a visual demonstration, not an ACC physics or safety model.
+// The simulator's actual vehicle speed remains independently controlled.
+let demoGapTrack = null;
+function demoAccWorld(w, dt) {
+    const level = Math.max(1, Math.min(4, Number(Veh.extra.assistGap) || 2));
+    const actualSpeed = Math.max(0, Number(Veh.v.speed) || 0);
+    const target = Math.round(Math.max(7, Math.min(85, 5 + actualSpeed / 3.6 * [1, 1.4, 1.8, 2.2][level - 1])) * 10) / 10;
+    const lead = w && w.lead != null && w.objs.find(o => o.id === w.lead);
+    let measured = lead ? lead.z : null;
+    if (lead && Veh.extra.assist > 0 && Veh.extra.assistGapControl) {
+        // Keep the selected lead ahead of the ego vehicle and in front of any other same-lane vehicle.
+        const next = w.objs.filter(o => o.id !== lead.id && o.tube === 'ego' && o.z > lead.z && /sedan|truck|bike/.test(o.type)).sort((a,b) => a.z - b.z)[0];
+        const limited = Math.max(2, Math.min(target, next ? next.z - 3 : 85));
+        const previous = demoGapTrack && demoGapTrack.id === lead.id ? demoGapTrack.z : lead.z;
+        const delta = Math.max(-18 * dt, Math.min(18 * dt, limited - previous));
+        const z = Math.round(Math.max(2, previous + delta) * 100) / 100;
+        demoGapTrack = { id: lead.id, z };
+        const L = w.lanes;
+        const y = Math.round((-lead.lat - (L ? L.p : 0) + (L ? L.c * z * z / 2 : 0)) * 100) / 100;
+        w = Object.assign({}, w, { objs: w.objs.map(o => o.id === lead.id ? Object.assign({}, o, { z, y }) : o) });
+        measured = z;
+    } else demoGapTrack = null;
+    return Object.assign({}, w, { demoAccGap: { level, target, measured } });
+}
+// Normalize older saved simulator state; no data from a real car is used.
+if (!Number.isInteger(Veh.extra.assistGap) || Veh.extra.assistGap < 1 || Veh.extra.assistGap > 4) Veh.extra.assistGap = 2;
+if (!Number.isInteger(Veh.extra.assistResume) || Veh.extra.assistResume < 30 || Veh.extra.assistResume > 210) Veh.extra.assistResume = 60;
+if (Veh.extra.assist > 0 && Veh.extra.assist <= 210) Veh.extra.assistResume = Veh.extra.assist;
 let vehLast = Date.now(), vehPage = 0, vehSaved = '';
 setInterval(() => {
     const now = Date.now(), dt = Math.min(0.2, (now - vehLast) / 1000);
     vehLast = now;
     if (now - (readProfile.at || 0) > 1000) { readProfile.at = now; readProfile(); }
     if (Veh.mode === 'auto') stepAuto(dt);
-    Veh.world = ADAS.world(Veh.extra.adas, now);
+    Veh.world = demoAccWorld(ADAS.world(Veh.extra.adas, now), dt);
     roadStep(dt, now);
     vehSend();
     if (pages.size && now - vehPage >= 100) { vehPage = now; toPages(vehMsg()); }

@@ -397,3 +397,132 @@ details.adv[open] > summary { margin-bottom: 6px; }
 .distRow label { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; }
 .distRow input { width: 92px; }
 #tripH, #tripM { width: 56px; }
+
+/* Realistic cockpit graphics: all live display surfaces stay unfiltered and at their original aspect ratios. */
+#sceneBg { pointer-events: none; }
+body.real #grid { isolation: isolate; background:#090d12; box-shadow: 0 0 0 1px #323941, 0 25px 90px #000c; }
+body.real #sceneBg { z-index: 0; }
+body.real #cHud, body.real #cCluster, body.real #cStage { z-index: 2; }
+body.real #cHud { left: calc(var(--k) * 232px); top: calc(var(--k) * 47px); mix-blend-mode: screen; }
+body.real #cHud #hudBox { isolation: auto; overflow: hidden; mix-blend-mode: screen; }
+/* Blend the entire HUD with the windscreen, as in the baseline. Black backgrounds do not cover the road. */
+body.real #cHud #hudBox > canvas { filter: drop-shadow(0 0 calc(var(--k) * 1.2px) #a9dbf177); }
+body.real #cCluster { left: calc(var(--k) * 119px); top: calc(var(--k) * 400px); }
+body.real #cStage { left: calc(var(--k) * 862px); top: calc(var(--k) * 322px); }
+body.real #stage { box-shadow: 0 0 0 calc(var(--k) * 6px) #090b0e, 0 0 0 calc(var(--k) * 8px) #69737d, 0 calc(var(--k) * 14px) calc(var(--k) * 27px) #000d; border-radius: calc(var(--k) * 13px); }
+body.real #kombi { background: linear-gradient(155deg,#363c44 0%,#101317 14%,#06080b 65%,#252a30 100%); border-radius: calc(var(--k) * 22px); box-shadow: inset 0 1px 0 #abb1b94d, 0 calc(var(--k) * 12px) calc(var(--k) * 22px) #000d; }
+body.real #cluster { border-radius: calc(var(--k) * 15px); box-shadow: 0 0 0 calc(var(--k) * 4px) #030405, inset 0 0 0 1px #6c737d33; }
+body.real .ck-wheel { left: calc(var(--k) * 232px); top: calc(var(--k) * 668px); width: calc(var(--k) * 450px); height: calc(var(--k) * 450px); z-index: 3; }
+body.real .ck-wheel .ck-ind { top: calc(var(--k) * 170px); width: calc(var(--k) * 42px); height: calc(var(--k) * 42px); }
+body.real .ck-wheel .ck-ind.l { left: calc(var(--k) * -15px); } body.real .ck-wheel .ck-ind.r { right: calc(var(--k) * -15px); }
+body.real .ck-pedals { left: calc(var(--k) * 20px); top: calc(var(--k) * 784px); width: calc(var(--k) * 183px); height: calc(var(--k) * 204px); }
+body.real .ck-ctl { left: calc(var(--k) * 866px); top: calc(var(--k) * 688px); width: calc(var(--k) * 630px); height: calc(var(--k) * 306px); }
+body.real .ck-card:not(.ck-pedals) .ck-svg { filter: drop-shadow(0 calc(var(--k) * 6px) calc(var(--k) * 6px) #000b); }
+body.real .ck-foot { color: #b8c1ca; text-shadow: 0 1px 2px #000; }
+.sc-exterior { filter: brightness(1.03) saturate(.88); transition: filter .42s ease; }
+.sc-headlights { opacity: 0; transition: opacity .42s ease; }
+.sc-interior { transition: filter .42s ease; }
+.sc-ambient-halo, .sc-ambient-line { transition: opacity .42s ease; }
+body.real.scene-night .sc-exterior { filter: brightness(.20) saturate(.58) sepia(.13) hue-rotate(165deg); }
+body.real.scene-night .sc-glass { opacity: .65; }
+body.real.scene-night .sc-headlights { opacity: 1; }
+body.real.scene-night .sc-interior { filter: brightness(.73) saturate(.76); }
+body.real.scene-night .sc-ambient-halo { opacity: .95; }
+body.real.scene-night .sc-ambient-line { opacity: 1; stroke: #ff9a4d; }
+body.real.scene-night .ck-svg { filter: brightness(.88) drop-shadow(0 calc(var(--k)*5px) calc(var(--k)*5px) #000b); }
+/* Tactile control faces without changing button hit areas or state colors. */
+.ck-card { background: radial-gradient(ellipse at 50% 32%,#252a31 0%,#14171c 63%,#0c0f13 100%); }
+.ck-ind { border-color:#69727c; color:#c99c43; background:linear-gradient(#333941,#101317); box-shadow:inset 0 1px 0 #ffffff24,0 2px 6px #0008; }
+.ck-ind.on { color:#ffd06f; box-shadow:0 0 10px #ffb02e65; }
+.ck-sa .ck-sa-face { fill:url(#ckWheelButton); stroke:#0b0c0e; }
+.ck-sa:hover .ck-sa-face { fill:#38404a; }
+.ck-sa.hit .ck-sa-face { fill:#3d9cff; }
+.ck-sa.on .ck-sa-led { filter:drop-shadow(0 0 1px #5cff69); }
+.ck-btn rect { fill:url(#ckButton); stroke:#4a515a; stroke-width:.75; }
+.ck-btn:hover rect { fill:#3b424c; }
+.ck-btn.hit rect { fill:#3d9cff; }
+.ck-btn.off text { fill:#858d96; }
+.ck-btn .ck-led { fill:#303840; stroke:none; }
+.ck-btn.on .ck-led { fill:#ff9d50; filter:drop-shadow(0 0 2px #ffae65); }
+.ck-btn.ck-epb rect { fill:url(#ckButton); }
+.ck-g { fill:#858e98; } .ck-g.on { fill:#fff; filter:drop-shadow(0 0 2px #d8edff88); }
+.ck-pbtn.on text { filter:drop-shadow(0 0 1px #ffb56c); }
+.ck-arrows path { stroke:#aab3bd; } .ck-arrows path.on { stroke:#3d9cff; }
+/* Prevent visual effects from spilling over live canvases or changing their exports. */
+body.real #stage, body.real #cluster, body.real #hud2d, body.real #hudMock { image-rendering:auto; }
+
+/* G20 pre-LCI photo-based cabin: real screen contents stay live, independent and unfiltered. */
+.g20-cabin-photo { filter:brightness(.94) saturate(.88); transition: filter .4s ease; }
+.g20-night-ambient, .g20-headlamp { opacity:0; transition:opacity .4s ease; }
+body.real.scene-night .g20-cabin-photo { filter:brightness(.30) saturate(.70) hue-rotate(4deg); }
+body.real.scene-night .g20-night-ambient, body.real.scene-night .g20-headlamp { opacity:1; }
+/* Lay all displays over the actual blank glass areas; controls are independent images plus SVG hit regions. */
+body.real #cHud { left:calc(var(--k)*215px); top:calc(var(--k)*-28px); mix-blend-mode:screen; }
+body.real #cHud:has(#hudBox.low) { top:calc(var(--k)*104px); }
+body.real #cHud #hudBox > canvas { filter:drop-shadow(0 0 calc(var(--k)*1px) #a3d2ed55); }
+body.real #cCluster { left:calc(var(--k)*225px); top:calc(var(--k)*351px); }
+body.real #cStage { left:calc(var(--k)*876px); top:calc(var(--k)*313px); }
+body.real #kombi { background:transparent; padding:0; border-radius:calc(var(--k)*18px); box-shadow:none; }
+body.real .chamber { background:#040506; }
+body.real #cluster { box-shadow:none; border-radius:calc(var(--k)*15px); }
+body.real #stage { box-shadow:0 0 0 calc(var(--k)*1.5px) #05070a; border-radius:calc(var(--k)*7px); }
+body.real .ck-wheel { left:calc(var(--k)*269px); top:calc(var(--k)*548px); width:calc(var(--k)*442px); height:calc(var(--k)*442px); z-index:3; }
+body.real .ck-wheel .ck-ind { top:calc(var(--k)*186px); width:calc(var(--k)*44px); height:calc(var(--k)*25px); border-radius:calc(var(--k)*6px); font-size:calc(var(--k)*14px); opacity:.85; }
+body.real .ck-wheel .ck-ind.l { left:calc(var(--k)*-19px); }
+body.real .ck-wheel .ck-ind.r { right:calc(var(--k)*-19px); }
+body.real .ck-wheel .ck-ind.on { opacity:1; }
+body.real .ck-pedals { left:calc(var(--k)*60px); top:calc(var(--k)*787px); width:calc(var(--k)*170px); height:calc(var(--k)*190px); }
+body.real .ck-ctl { left:calc(var(--k)*936px); top:calc(var(--k)*753px); width:calc(var(--k)*382px); height:calc(var(--k)*242px); }
+body.real .ck-ctl .ck-foot { font-size:max(9px,calc(var(--k)*12px)); text-shadow:0 1px 3px #000; }
+body.real .ck-card .ck-svg { filter:drop-shadow(0 calc(var(--k)*5px) calc(var(--k)*5px) #000a); }
+body.real.scene-night .ck-card .ck-svg { filter:brightness(.78) drop-shadow(0 calc(var(--k)*5px) calc(var(--k)*5px) #000c); }
+.g20-wheel-svg .ck-sa-face { fill:transparent; stroke:transparent; }
+.g20-wheel-svg .ck-sa:hover .ck-sa-face { fill:#ffffff0e; stroke:#dce6ec77; }
+.g20-wheel-svg .ck-sa .ck-sa-ico,.g20-wheel-svg .ck-sa .ck-sa-led { opacity:0; }
+.g20-wheel-svg .ck-sa.on .ck-sa-face { fill:#15291a; stroke:#70da73; stroke-width:.65; }
+.g20-wheel-svg .ck-sa.on .ck-sa-ico,.g20-wheel-svg .ck-sa.on .ck-sa-led { opacity:1; stroke:#7bf48a; }
+.g20-wheel-svg .ck-sa.hit .ck-sa-face { fill:#3d9cff33; stroke:#85c8ff; }
+.g20-console-svg .ck-btn .hit-area { fill:transparent; stroke:none; }
+.g20-console-svg .ck-btn:hover .hit-area { fill:#ffffff12; stroke:#a7b4be66; stroke-width:.8; }
+.g20-console-svg .ck-btn.hit .hit-area { fill:#3d9cff33; stroke:#8dccff; stroke-width:.8; }
+.g20-console-svg .ck-btn text { fill:#e0e4e8; text-shadow:0 1px 2px #000; }
+.g20-console-svg .ck-btn.off text { fill:#a2a9b2; }
+.g20-console-svg .ck-btn .ck-led { fill:#242c31; stroke:none; }
+.g20-console-svg .ck-btn.on .ck-led { fill:#ffb15d; filter:drop-shadow(0 0 3px #ffab63); }
+.g20-console-svg .ck-epb { color:#a5aeb8; }
+.g20-console-svg .ck-epb.on { color:#ff5e50; }
+.g20-console-svg .ck-epb circle { stroke:currentColor; }
+.g20-console-svg .ck-epb.on text { fill:#ff5e50; }
+.g20-console-svg .ck-pbtn text { fill:#d6dde4; }
+.g20-console-svg .ck-pbtn.on text,.g20-console-svg .ck-g.on { fill:#a9f17c; filter:drop-shadow(0 0 2px #a9f17c75); }
+.g20-console-svg .ck-g { fill:#c2c9d2; }
+.g20-console-svg .shift-hit { fill:transparent; stroke:transparent; }
+.g20-console-svg .ck-g:hover .shift-hit { fill:#ffffff11; stroke:#d6e0e533; }
+.g20-console-svg .ck-start.on .ck-lamp { fill:#29221b; }
+.g20-console-svg .ck-start.on text { fill:#ffc78c; }
+.g20-console-svg .ck-arrows path { stroke:#bfc5cc; } .g20-console-svg .ck-arrows path.on { stroke:#3d9cff; }
+/* An inspection view is independent of the real/grid visibility choices. It never stops the apps. */
+#viewbar { max-width:100%; flex-wrap:wrap; justify-content:center; overflow:visible; }
+#focusSelect { font-size:12px; padding:4px 6px; border:1px solid var(--line); border-radius:7px; color:var(--text); background:#191e24; }
+body.focus-display #hideSeg { opacity:.42; }
+body.focus-display #grid { display:flex!important; flex-direction:column; align-items:stretch; justify-content:center; }
+body.focus-display #grid > .cell { display:none!important; }
+body.focus-display[data-focus="hud"] #cHud, body.focus-display[data-focus="stage"] #cStage, body.focus-display[data-focus="cluster"] #cCluster, body.focus-display[data-focus="seat"] #cCockpit { display:flex!important; visibility:visible!important; }
+body.focus-display[data-focus="seat"] #cockpit { max-width:100%; }
+
+/* Pre-LCI center tunnel: compact, longer fore-aft panel. Labels are optically corrected for perspective; hit regions remain attached. */
+.g20-console-svg text { transform-box:fill-box; transform-origin:center; transform:scaleY(.72); }
+body.real .g20-console-svg { transform:skewX(5deg); }
+
+/* Photo-aligned cruise/ACC control hit zones (simulation only). */
+.ck-cruise-key { cursor:pointer; outline:none; }
+.ck-cruise-hit { fill:transparent; stroke:transparent; stroke-width:.6; pointer-events:all; }
+.ck-cruise-key:hover .ck-cruise-hit,.ck-cruise-key:focus-visible .ck-cruise-hit { fill:#ffffff20; stroke:#dce6ecaa; }
+.ck-cruise-key.hit .ck-cruise-hit { fill:#3d9cff55; stroke:#85c8ff; }
+.ck-cruise-key.gap-selected .ck-cruise-hit { stroke:#6be87b; fill:#30b55a18; }
+.ck-cruise-key.disabled { cursor:not-allowed; }
+.ck-cruise-key.disabled:hover .ck-cruise-hit { fill:#10131822; stroke:#a3aab577; }
+.ck-cruise-key:focus-visible .ck-sa-face { stroke:#dce6ecaa; }
+.demo-acc-readout { font-size:12px; color:#9be5a9; white-space:nowrap; padding:3px 7px; border-radius:5px; background:#183325; font-variant-numeric:tabular-nums; }
+.demo-acc-readout[hidden] { display:none; }
+#accSpeedIn { width:66px; font-size:12px; }

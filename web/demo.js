@@ -446,6 +446,12 @@ function buildCar() {
   seg($('#limitSeg'), [[0, '없음'], [30, '30'], [50, '50'], [60, '60'], [80, '80'], [100, '100'], [120, '120']], (v) => send({ t: 'extra', k: 'limit', v }));
   seg($('#guideSeg'), [[false, '끔'], [true, '켬']], (v) => send({ t: 'extra', k: 'guiding', v }));
   seg($('#assistSeg'), [[0, '끔'], [60, '켬 60'], [90, '켬 90'], [120, '켬 120']], (v) => send({ t: 'extra', k: 'assist', v }));
+  seg($('#assistGapSeg'), [1, 2, 3, 4].map(n => [n, n + '단계']), v => { if (Number.isInteger(Car.extra.assistGap) && !!(Car.world && Car.world.demoAccGap)) send({ t: 'extra', k: 'assistGap', v }); });
+  $('#accSpeedApply').onclick = () => {
+    const n = Number($('#accSpeedIn').value);
+    if (Number.isInteger(Car.extra.assistGap) && !!(Car.world && Car.world.demoAccGap) && Number.isInteger(n) && n >= 30 && n <= 210) send({ t: 'extra', k: 'assist', v: n });
+  };
+  $('#accSpeedIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#accSpeedApply').click(); });
   seg($('#wazeSeg'), WAZE, (v) => send({ t: 'extra', k: 'waze', v }));
   seg($('#mapSrcSeg'), MAPSRC, (v) => { mapSrc = v; try { localStorage.setItem(MAPSRC_KEY, v); } catch (e) { /* as it is */ } mapPicture(); });
   $('#mapPick').onclick = pickChairPlay;
@@ -505,7 +511,7 @@ function syncCar() {
   segSync($('#vehmode'), Car.mode);
   $('#phase').textContent = Car.mode === 'auto' ? (PHASE_KO[Car.phase] || '') : '';
   segSync($('#stageSeg'), Car.v.stage); segSync($('#modeSeg'), Car.v.driveMode); segSync($('#wazeSeg'), Car.extra.waze);
-  segSync($('#indSeg'), Car.extra.indicator || 'off'); segSync($('#nightSeg'), !!Car.extra.night);
+  segSync($('#indSeg'), Car.extra.indicator || 'off'); segSync($('#nightSeg'), !!Car.extra.night); document.body.classList.toggle('scene-night', !!Car.extra.night);
   { // (the odometer and the trip as they go on; a box being typed in is left alone)
     const x = Car.extra, set = (id, v) => { const e = $(id); if (e && document.activeElement !== e && e.value !== String(v)) e.value = v; };
     if (typeof x.odo === 'number') set('#odoIn', Math.floor(x.odo));
@@ -514,6 +520,17 @@ function syncCar() {
   }
   segSync($('#kindSeg'), Car.kind || 'petrol');
   segSync($('#hudSizeSeg'), Car.extra.hudSize || 'full'); segSync($('#limitSeg'), Car.extra.limit === undefined ? 60 : Car.extra.limit); segSync($('#guideSeg'), Car.extra.guiding === true); segSync($('#assistSeg'), Number(Car.extra.assist) || 0);
+  {
+    const x = Car.extra, enhanced = Number.isInteger(x.assistGap) && !!(Car.world && Car.world.demoAccGap), speed = Number(x.assist) || 0, gap = Car.world && Car.world.demoAccGap;
+    const input = $('#accSpeedIn'); input.disabled = !enhanced; $('#accSpeedApply').disabled = !enhanced;
+    if (document.activeElement !== input && enhanced) input.value = speed || x.assistResume || 60;
+    $('#assistGapSeg').querySelectorAll('button').forEach(b => { b.disabled = !enhanced; });
+    segSync($('#assistGapSeg'), enhanced ? x.assistGap : '');
+    const numGap = gap && Number.isFinite(gap.measured) ? ' · 앞차 ' + gap.measured.toFixed(1) + ' m' : ' · 앞차 없음';
+    $('#accGapNote').textContent = !enhanced ? '차간거리와 1 km/h 단위 설정은 데모 서버 패치가 필요합니다.' : 'ACC ' + (speed ? speed + ' km/h' : '대기') + ' · 거리 ' + x.assistGap + '단계' + (gap ? ' · 데모 목표 ' + gap.target.toFixed(1) + ' m' + numGap : '');
+    const status = $('#accReadout'); status.hidden = !speed && !(enhanced && x.assistGapControl);
+    status.textContent = (speed ? 'ACC ' + speed + ' km/h' : 'ACC 대기') + (enhanced ? ' · 거리 ' + x.assistGap + '/4' : '');
+  }
   $('#kindNote').textContent = Car.kindFrom === 'profile' ? '카프로필 엔진 설정대로' : '카프로필 엔진: 자동 (데모 차량 신호로 감지)';
   // (the drive battery's values: a plug-in hybrid's only; the ignition timing: not a diesel's)
   const pg = document.getElementById('vg-PHEV'); if (pg) pg.style.display = Car.kind === 'phev' ? '' : 'none';
@@ -1123,21 +1140,40 @@ function layout() {
   const vw = document.documentElement.clientWidth;
   const narrow = vw < 1000;
   document.body.classList.toggle('narrow', narrow);
-  const real = View.real && !narrow;
+  const focus = View.focus;
+  document.body.classList.toggle('focus-display', !!focus);
+  document.body.dataset.focus = focus;
+  const real = View.real && !narrow && !focus;
   if (document.body.classList.contains('real') !== real) { document.body.classList.toggle('real', real); View.tools(real); }
   const m = $('#main'), cs = getComputedStyle(m), px = (k) => parseFloat(cs[k]) || 0;
   const g = $('#grid'), gs = getComputedStyle(g), gap = parseFloat(gs.columnGap) || 12, rgap = parseFloat(gs.rowGap) || 8;
   const aw = m.getBoundingClientRect().width - px('paddingLeft') - px('paddingRight');
   const bar = ($('#viewbar').offsetHeight || 0) + px('rowGap');
+  if (focus) {
+    // Single-screen inspection: fit source aspect ratio, do not change the canvas or exported screenshot pixels.
+    const available = narrow ? Math.max(280, window.innerHeight - bar - 75) : m.clientHeight - px('paddingTop') - px('paddingBottom') - bar - ($('#legend').offsetHeight || 0) - 38;
+    const h = Math.max(180, available - 22);
+    const ar = focus === 'hud' ? ($('#hudBox').classList.contains('low') ? 800 / 264 : 800 / 480) : focus === 'cluster' ? W / H * (1 + 2.3 * CHAMBER) : W / H;
+    const w = Math.floor(Math.max(200, Math.min(aw, focus === 'seat' ? aw : h * ar)));
+    g.style.gridTemplateColumns = ''; g.style.gridTemplateRows = ''; g.style.gridTemplateAreas = ''; g.style.width = w + 'px'; g.style.height = '';
+    if (focus === 'stage') stage.style.width = w + 'px';
+    if (focus === 'hud') $('#hudBox').style.width = w + 'px';
+    if (focus === 'cluster') {
+      const cw = Math.round(w / (1 + 2.3 * CHAMBER)); $('#cluster').style.width = cw + 'px';
+      document.querySelectorAll('.chamber').forEach(e => { e.style.width = Math.round(cw * CHAMBER) + 'px'; });
+    }
+    if (focus === 'seat') $('#cockpit').style.height = Math.round(Math.min(h, Math.max(250, w * .50))) + 'px';
+    return;
+  }
   if (real) {
     // (the scene: 1600 x 1000 units, as large as it fits; everything in it placed in those units by the stylesheet)
     const ah = m.clientHeight - px('paddingTop') - px('paddingBottom') - bar - ($('#legend').offsetHeight || 0) - px('rowGap');
     const k = Math.max(0.2, Math.min(aw / 1600, ah / 1000));
     g.style.gridTemplateColumns = ''; g.style.gridTemplateRows = ''; g.style.gridTemplateAreas = '';
     g.style.width = Math.floor(1600 * k) + 'px'; g.style.height = Math.floor(1000 * k) + 'px'; g.style.setProperty('--k', k);
-    $('#cluster').style.width = Math.round(600 * k) + 'px'; stage.style.width = Math.round(590 * k) + 'px';
-    document.querySelectorAll('.chamber').forEach((e) => { e.style.width = Math.round(600 * k * CHAMBER) + 'px'; });
-    $('#hudBox').style.width = Math.round(300 * k) + 'px'; $('#cockpit').style.height = '';
+    $('#cluster').style.width = Math.round(468 * k) + 'px'; stage.style.width = Math.round(500 * k) + 'px';
+    document.querySelectorAll('.chamber').forEach((e) => { e.style.width = Math.round(468 * k * CHAMBER) + 'px'; });
+    $('#hudBox').style.width = Math.round(500 * k) + 'px'; $('#cockpit').style.height = '';
     return;
   }
   g.style.width = ''; g.style.height = '';
@@ -1173,11 +1209,13 @@ function layout() {
 /** the view: from the driver's seat (the default) or set out; in the driver's seat the captions' tools sit in the bar */
 const View = (() => {
   const KEY = 'mguDemo.view';
-  let real = true;
+  let real = true, focus = '';
   try { real = localStorage.getItem(KEY) !== 'grid'; } catch (e) { /* the driver's seat */ }
   const TOOLS = [['label.cv2', '#capCluster'], ['label.cv', '#capCluster'], ['#shotCluster', '#capCluster', '📷 계기판'], ['#shot', '#capStage', '📷 MGU']];
   const v = {
     get real() { return real; },
+    get focus() { return focus; },
+    setFocus(value) { focus = ['hud','stage','cluster','seat'].includes(value) ? value : ''; $('#focusSelect').value = focus; $('#hideSeg').querySelectorAll('button').forEach(b => { b.disabled = !!focus; }); layout(); },
     tools(on) {
       TOOLS.forEach(([sel, home, label]) => {
         const e = $(sel); if (!e) return;
@@ -1185,10 +1223,11 @@ const View = (() => {
         else { $(home).append(e); if (label && e.dataset.text !== undefined) e.textContent = e.dataset.text; }
       });
     },
-    set(on) { real = on; try { localStorage.setItem(KEY, on ? 'real' : 'grid'); } catch (e) { /* this visit */ } segSync($('#viewSeg'), on ? 'real' : 'grid'); layout(); },
+    set(on) { real = on; try { localStorage.setItem(KEY, on ? 'real' : 'grid'); } catch (e) { /* this visit */ } segSync($('#viewSeg'), on ? 'real' : 'grid'); v.setFocus(''); },
   };
   seg($('#viewSeg'), [['real', '🚗 운전석에서'], ['grid', '▦ 나눠 보기']], (x) => v.set(x === 'real'));
   segSync($('#viewSeg'), real ? 'real' : 'grid');
+  $('#focusSelect').addEventListener('change', (e) => v.setFocus(e.target.value));
   return v;
 })();
 /** 보기 > 표시: the HUD, the head unit, the cluster, the driver's seat each hidden or shown (the apps keep running; kept

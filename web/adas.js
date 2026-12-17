@@ -47,7 +47,12 @@ export function makeAdas({ $, el, send, seg, segSync }) {
     // (placed by hand: as the hand has it while dragging; lanes, cut in / out from the server's)
     const byId = {};
     ((world && world.objs) || []).forEach((o) => { byId[o.id] = o; });
-    return (state.objs || []).map((o) => Object.assign({}, byId[o.id] || {}, o, drag && drag.id === o.id ? { lat: drag.lat, z: drag.z } : {}));
+    // Show the actual simulated lead-camera distance while the demo ACC is adjusting it.
+    return (state.objs || []).map((o) => {
+      const live = byId[o.id] || {};
+      const accLead = world && world.demoAccGap && world.lead === o.id && Number.isFinite(live.z);
+      return Object.assign({}, live, o, accLead ? { z: live.z } : {}, drag && drag.id === o.id ? { lat: drag.lat, z: drag.z } : {});
+    });
   };
   function body(o, x, y, w, h) {
     c.save(); c.translate(x, y);
@@ -134,7 +139,7 @@ export function makeAdas({ $, el, send, seg, segSync }) {
   function info() {
     const o = sel && state && (state.objs || []).find((x) => x.id === sel);
     const w = o && ((world && world.objs) || []).find((x) => x.id === o.id);
-    $('#adasSel').textContent = o ? NAME[o.type] + ' #' + o.id + ' · 옆 ' + o.lat.toFixed(1) + ' m · 앞 ' + o.z.toFixed(1) + ' m' + (world && world.lead === o.id ? ' · 앞차' : '') + (w && w.cut ? ' · ' + (/^in/.test(w.cut) ? '끼어들기' : '빠지기') : '') : (state && state.mode === 'manual' ? '차나 사람을 눌러 고르고 끌어 옮깁니다' : '');
+    $('#adasSel').textContent = o ? NAME[o.type] + ' #' + o.id + ' · 옆 ' + o.lat.toFixed(1) + ' m · 앞 ' + (world && world.demoAccGap && w && world.lead === o.id ? w.z : o.z).toFixed(1) + ' m' + (world && world.lead === o.id ? ' · 앞차' : '') + (w && w.cut ? ' · ' + (/^in/.test(w.cut) ? '끼어들기' : '빠지기') : '') : (state && state.mode === 'manual' ? '차나 사람을 눌러 고르고 끌어 옮깁니다' : '');
     segSync($('#adasMoveSeg'), o ? o.move : '');
     $('#adasPick').style.display = state && state.mode === 'manual' ? '' : 'none';
   }

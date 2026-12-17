@@ -29,7 +29,7 @@ export function makeHud({ $ }) {
   // ahead (262, 235), the set speed under a small arc at its right (312), the cruise's distance as bars between the
   // lines and, with the steering assist on, the lines and the wheel in its colour (y 260 - 314, over the speed's bar at 326). Nothing in the HUD's left
   // part, which the apps' readouts use
-  function assist(set, stw) {
+  function assist(set, stw, gapLevel) {
     const cx = 262, Y = '#cbe24c';
     const G = stw === 'yellow' ? '#e2d43a' : stw === 'red' ? '#ff4b3e' : '#56d24a';
     car(cx, 235, 40);
@@ -43,8 +43,9 @@ export function makeHud({ $ }) {
     // assist adds the lines and the wheel over the nearest bars, in its colour
     const on = stw && stw !== 'off', col = on ? G : '#56d24a';
     if (set > 0 || on) {
-      c.fillStyle = col;
-      for (let k = 0; k < 4; k++) {
+      const bars = Number.isInteger(gapLevel) ? Math.max(1, Math.min(4, gapLevel)) : 4;
+      for (let k = 4 - bars; k < 4; k++) {
+        c.fillStyle = col;
         const y = 266 + k * 11, hw = 17 + k * 5;
         c.beginPath(); c.moveTo(cx - hw, y); c.lineTo(cx + hw, y); c.lineTo(cx + hw + 2, y + 6); c.lineTo(cx - hw - 2, y + 6); c.closePath(); c.fill();
       }
@@ -117,7 +118,7 @@ export function makeHud({ $ }) {
       lanes(547, 256 + dy, 82, 33, 3, 2);
     }
     const acc = Number(x.assist) || 0, stw = (x.adas && x.adas.stw) || 'off';
-    if ((acc || stw !== 'off') && !low) assist(acc, stw);
+    if ((acc || stw !== 'off') && !low) assist(acc, stw, x.assistGap);
     if (limit) sign(172, 352 + dy, 26, limit);
     // the speed: its figures ending at 294 on a bar, km/h beside on its own bar (the sign leaves the baseline in the middle)
     c.textBaseline = 'alphabetic';

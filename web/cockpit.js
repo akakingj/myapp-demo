@@ -9,42 +9,22 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /* ---------------- the drawings (viewBox units; each turns or moves about its own centre) ---------------- */
 const WHEEL = `
-<svg class="ck-svg" viewBox="-110 -110 220 220" aria-label="핸들">
-  <defs>
-    <radialGradient id="ckPad" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#2b3038"/><stop offset="1" stop-color="#121418"/></radialGradient>
-    <linearGradient id="ckSpoke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4049"/><stop offset="1" stop-color="#1b1e23"/></linearGradient>
-    <linearGradient id="ckRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b525c"/><stop offset=".45" stop-color="#1f2328"/><stop offset="1" stop-color="#3a4048"/></linearGradient>
-  </defs>
+<svg class="ck-svg g20-wheel-svg" viewBox="-110 -110 220 220" aria-label="G20 전기형 M 스포츠 핸들">
   <g class="ck-rot" data-part="wheel">
-    <circle r="94" fill="none" stroke="url(#ckRim)" stroke-width="20"/>
-    <circle r="104" fill="none" stroke="#5a616b" stroke-width="1"/>
-    <circle r="84" fill="none" stroke="#08090b" stroke-width="1.2"/>
-    <circle r="94" fill="none" stroke="#6b737e" stroke-width=".7" stroke-dasharray="2 2.4" opacity=".7"/>
-    <!-- (the grips at a quarter to three: perforated) -->
-    <path d="M -93 -32 A 99 99 0 0 0 -93 32" transform="scale(1.01)" fill="none" stroke="#0d0f12" stroke-width="17" stroke-dasharray="1.4 2.2"/>
-    <path d="M 93 -32 A 99 99 0 0 1 93 32" transform="scale(1.01)" fill="none" stroke="#0d0f12" stroke-width="17" stroke-dasharray="1.4 2.2"/>
-    <!-- (the centre mark at the top: where straight ahead is) -->
-    <rect x="-4" y="-103" width="8" height="18" rx="1.5" fill="#ff8a3d"/>
-    <!-- spokes: across, and the double one down -->
-    <path d="M -86 -6 C -64 -10 -48 -14 -34 -12 L -32 14 C -50 16 -66 14 -86 12 Z" fill="url(#ckSpoke)" stroke="#0b0c0e"/>
-    <path d="M 86 -6 C 64 -10 48 -14 34 -12 L 32 14 C 50 16 66 14 86 12 Z" fill="url(#ckSpoke)" stroke="#0b0c0e"/>
-    <path d="M -28 30 L -16 87 L 16 87 L 28 30 L 13 34 L 0 66 L -13 34 Z" fill="url(#ckSpoke)" stroke="#0b0c0e"/>
-    <!-- (1.29.2) no other buttons on the spokes: only the cruise control's on the left -->
-    <!-- (1.29.1) the driving assistant's button on the left spoke: the cruise control and the steering assist together
-         (an original drawing: a small wheel between two lane lines, a light above it) -->
-    <g class="ck-sa" data-btn="semi">
-      <!-- (1.29.3) the button follows the spoke: the same curves a little inside it, from the rim to the pad -->
-      <path class="ck-sa-face" d="M -80 -3.2 C -64 -6.4 -52 -9.6 -42.5 -8.6 Q -40.6 -8.4 -40.5 -6.5 L -39.8 8.6 Q -39.7 10.6 -41.7 10.8 C -52 12 -65 11.2 -80 9 Q -82 8.7 -82 6.8 L -82 -1 Q -82 -2.8 -80 -3.2 Z"/>
-      <rect class="ck-sa-led" x="-64.5" y="-6.4" width="8" height="1.8" rx=".9"/>
-      <g class="ck-sa-ico" fill="none" stroke-width="1.3" stroke-linecap="round">
-        <path d="M -69.5 7 L -67 -2 M -52.5 7 L -55 -2"/>
-        <circle cx="-61" cy="2.3" r="3.6"/><path d="M -64.6 2.3 L -57.4 2.3 M -61 2.3 L -61 5.9"/>
+    <image href="assets/g20-wheel.png" x="-106" y="-106" width="212" height="212" preserveAspectRatio="xMidYMid meet"/>
+    <!-- This real-looking photo is the rotating rim/pad, not a static background: the left cruise button is a live hit region. -->
+    <g class="ck-cruise-key" data-cruise="resume" role="button" tabindex="0" aria-label="크루즈 다시 시작 / 해제"><path class="ck-cruise-hit" d="M-80 -4.4 L-64.5 -5.3 V3.5 L-80 4.1Z"/><title>RES/CANCEL — 다시 시작 / 해제</title></g>
+    <g class="ck-cruise-key" data-cruise="minus" role="button" tabindex="0" aria-label="크루즈 설정 속도 낮추기"><rect class="ck-cruise-hit" x="-80.5" y="4.8" width="10.5" height="8" rx="1.6"/><title>−1 km/h (Shift+클릭 −10)</title></g>
+    <g class="ck-cruise-key" data-cruise="set" role="button" tabindex="0" aria-label="현재 속도로 크루즈 설정"><rect class="ck-cruise-hit" x="-69.5" y="4.7" width="10.8" height="8.4" rx="1.6"/><title>SET — 현재 속도로 설정</title></g>
+    <g class="ck-cruise-key" data-cruise="plus" role="button" tabindex="0" aria-label="크루즈 설정 속도 높이기"><rect class="ck-cruise-hit" x="-58" y="4.6" width="10.9" height="8.6" rx="1.6"/><title>+1 km/h (Shift+클릭 +10)</title></g>
+    <g class="ck-cruise-key" data-cruise="gap" role="button" tabindex="0" aria-label="차간거리 단계 조절"><path class="ck-cruise-hit" d="M-56.8 14.1 L-45.6 14.6 L-44.4 23.2 Q-49 24.1 -56.1 23.5Z"/><title>차간거리 1 → 2 → 3 → 4 → 1 (Shift 역순)</title></g>
+    <g class="ck-sa ck-cruise-key" data-btn="semi" data-cruise="assist" role="button" tabindex="0" aria-label="크루즈 및 조향 보조 켜기/끄기">
+      <rect class="ck-sa-face" x="-68.7" y="14.0" width="11.4" height="9.2" rx="2.6"/>
+      <rect class="ck-sa-led" x="-67" y="13.2" width="8.8" height="1.2" rx=".6"/>
+      <g class="ck-sa-ico" fill="none" stroke-width="1.05" stroke-linecap="round">
+        <circle cx="-62.6" cy="18.6" r="3.4"/><path d="M-66 18.6h6.8M-62.6 18.6v3.3"/>
       </g>
     </g>
-    <!-- the pad -->
-    <path d="M -38 -22 C -38 -36 -26 -40 0 -40 C 26 -40 38 -36 38 -22 L 34 22 C 32 36 18 42 0 42 C -18 42 -32 36 -34 22 Z" fill="url(#ckPad)" stroke="#07080a" stroke-width="1.5"/>
-    <circle r="9" cy="-6" fill="#1f2329" stroke="#3a4049" stroke-width="1.2"/>
-    <circle r="3" cy="-6" fill="#3a4049"/>
   </g>
 </svg>`;
 
@@ -52,7 +32,8 @@ const PEDALS = `
 <svg class="ck-svg" viewBox="0 0 200 180" aria-label="페달">
   <defs>
     <linearGradient id="ckRubber" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a1d21"/><stop offset=".5" stop-color="#2c3037"/><stop offset="1" stop-color="#1a1d21"/></linearGradient>
-    <linearGradient id="ckAlu" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7c838d"/><stop offset=".5" stop-color="#c7ccd3"/><stop offset="1" stop-color="#7c838d"/></linearGradient>
+    <linearGradient id="ckAlu" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#505860"/><stop offset=".08" stop-color="#adb6bf"/><stop offset=".20" stop-color="#727c85"/><stop offset=".5" stop-color="#cdd4da"/><stop offset=".78" stop-color="#8b959f"/><stop offset=".96" stop-color="#d9e0e5"/><stop offset="1" stop-color="#585f67"/></linearGradient>
+    <pattern id="ckPedalBrush" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 .5h4M0 2.5h4" stroke="#141c23" stroke-opacity=".20" stroke-width=".5"/><path d="M0 1.6h4" stroke="#fff" stroke-opacity=".21" stroke-width=".5"/></pattern>
   </defs>
   <rect x="0" y="160" width="200" height="20" fill="#0d0f12"/>
   <!-- the brake: hanging from above -->
@@ -60,14 +41,14 @@ const PEDALS = `
     <rect x="56" y="0" width="8" height="62" fill="#2a2e34"/>
     <g class="ck-mv">
       <rect x="18" y="56" width="84" height="58" rx="10" fill="url(#ckAlu)" stroke="#0b0c0e"/>
-      <g fill="#1b1e22"><rect x="26" y="66" width="68" height="5" rx="2.5"/><rect x="26" y="78" width="68" height="5" rx="2.5"/><rect x="26" y="90" width="68" height="5" rx="2.5"/><rect x="26" y="102" width="68" height="5" rx="2.5"/></g>
+      <rect x="19" y="57" width="82" height="56" rx="9" fill="url(#ckPedalBrush)"/><g fill="#111519"><rect x="26" y="66" width="68" height="5" rx="2.5"/><rect x="26" y="78" width="68" height="5" rx="2.5"/><rect x="26" y="90" width="68" height="5" rx="2.5"/><rect x="26" y="102" width="68" height="5" rx="2.5"/></g>
     </g>
   </g>
   <!-- the accelerator: standing on the floor, hinged at its foot -->
   <g class="ck-accel">
     <g class="ck-mv">
       <rect x="124" y="30" width="50" height="130" rx="9" fill="url(#ckAlu)" stroke="#0b0c0e"/>
-      <g fill="#1b1e22"><rect x="131" y="42" width="36" height="4" rx="2"/><rect x="131" y="56" width="36" height="4" rx="2"/><rect x="131" y="70" width="36" height="4" rx="2"/><rect x="131" y="84" width="36" height="4" rx="2"/><rect x="131" y="98" width="36" height="4" rx="2"/><rect x="131" y="112" width="36" height="4" rx="2"/><rect x="131" y="126" width="36" height="4" rx="2"/><rect x="131" y="140" width="36" height="4" rx="2"/></g>
+      <rect x="125" y="31" width="48" height="128" rx="8" fill="url(#ckPedalBrush)"/><g fill="#111519"><rect x="131" y="42" width="36" height="4" rx="2"/><rect x="131" y="56" width="36" height="4" rx="2"/><rect x="131" y="70" width="36" height="4" rx="2"/><rect x="131" y="84" width="36" height="4" rx="2"/><rect x="131" y="98" width="36" height="4" rx="2"/><rect x="131" y="112" width="36" height="4" rx="2"/><rect x="131" y="126" width="36" height="4" rx="2"/><rect x="131" y="140" width="36" height="4" rx="2"/></g>
     </g>
     <rect x="132" y="156" width="34" height="8" rx="3" fill="#2a2e34"/>
   </g>
@@ -75,89 +56,77 @@ const PEDALS = `
 
 // the centre console: the gear selector and its buttons (left), the iDrive controller (right), as the car's are laid
 // out (an original drawing: the layout and the labels only)
-const KX = 452, KY = 172;                     // (the controller's middle)
+// G20 pre-facelift instrument panel: photo-based material surface with separate live selector and rotary control.
+// The view is deliberately foreshortened, like the panel seen from the driver's face, so it fits beneath the air vents.
+const KX = 442, KY = 140, KNOB_SX = 1.30, KNOB_SY = .69;
 const CONSOLE = `
-<svg class="ck-svg" viewBox="0 0 620 300" aria-label="센터 콘솔: 기어와 iDrive 컨트롤러">
+<svg class="ck-svg g20-console-svg" viewBox="0 0 620 455" aria-label="G20 전기형 센터 콘솔: 기어와 iDrive 컨트롤러">
+  <!-- Maintain one coordinate system for controls, but restore the physical fore-aft panel proportions. -->
+  <svg class="g20-console-inner" x="0" y="0" width="620" height="455" viewBox="0 0 620 300" preserveAspectRatio="none" overflow="visible">
   <defs>
-    <radialGradient id="ckTouch" cx="45%" cy="35%" r="75%"><stop offset="0" stop-color="#262b32"/><stop offset="1" stop-color="#090a0c"/></radialGradient>
-    <linearGradient id="ckChrome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2e6eb"/><stop offset=".45" stop-color="#8b929b"/><stop offset=".55" stop-color="#6c727b"/><stop offset="1" stop-color="#d9dde3"/></linearGradient>
-    <linearGradient id="ckPanel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2025"/><stop offset="1" stop-color="#121417"/></linearGradient>
-    <linearGradient id="ckGlass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#05060a"/><stop offset=".35" stop-color="#3a414c"/><stop offset=".5" stop-color="#1b1f26"/><stop offset="1" stop-color="#07080b"/></linearGradient>
+    <radialGradient id="g20KnobCap" cx="39%" cy="21%" r="83%"><stop stop-color="#4a5056"/><stop offset=".19" stop-color="#30363b"/><stop offset=".73" stop-color="#101317"/><stop offset="1" stop-color="#050709"/></radialGradient>
+    <linearGradient id="g20KnobMetal" x2="0" y2="1"><stop stop-color="#c5c8ca"/><stop offset=".15" stop-color="#eff2f4"/><stop offset=".42" stop-color="#6b747d"/><stop offset=".63" stop-color="#c5ced5"/><stop offset=".9" stop-color="#444c54"/><stop offset="1" stop-color="#aeb3b7"/></linearGradient>
+    <linearGradient id="g20StartButton" x2="0" y2="1"><stop stop-color="#555a60"/><stop offset=".17" stop-color="#181c20"/><stop offset=".73" stop-color="#0d1115"/><stop offset="1" stop-color="#33383e"/></linearGradient>
+    <pattern id="g20Knurl" width="3.5" height="3.5" patternUnits="userSpaceOnUse"><path d="M-1 1L1-1M0 3.5L3.5 0M2.5 4.5L4.5 2.5M0 0L3.5 3.5" stroke="#1e242a" stroke-width=".8"/><path d="M1 2l1-1" stroke="#e5ebf1" stroke-width=".55" opacity=".68"/></pattern>
   </defs>
-  <!-- the panel and its trim -->
-  <path d="M 30 4 L 590 4 Q 616 4 616 30 L 616 270 Q 616 296 590 296 L 46 296 Q 4 296 4 254 L 4 30 Q 4 4 30 4 Z" fill="url(#ckPanel)" stroke="url(#ckChrome)" stroke-width="3"/>
-  <!-- left: the small buttons, start/stop, the drive modes, auto hold -->
-  <g class="ck-btns" font-family="system-ui, sans-serif" font-size="10" font-weight="600" text-anchor="middle">
-    <g class="ck-btn" data-btn="dsc" transform="translate(56 26)"><rect x="-40" y="-12" width="80" height="24" rx="5"/><text y="3.5">DSC OFF</text></g>
-    <g class="ck-btn off" data-btn="park" transform="translate(56 56)"><rect x="-40" y="-12" width="80" height="24" rx="5"/><text y="3.5">PARK ASSIST</text></g>
-    <g class="ck-btn off" data-btn="cam" transform="translate(56 86)"><rect x="-40" y="-12" width="80" height="24" rx="5"/><text y="3.5">CAMERA</text></g>
-    <g class="ck-btn ck-start" data-btn="start" transform="translate(56 138)">
-      <circle r="27" fill="url(#ckChrome)"/><circle class="ck-lamp" r="23" fill="#15181c"/>
-      <text y="-5" font-size="8">START</text><text y="4" font-size="8">ENGINE</text><text y="13" font-size="8">STOP</text>
+  <!-- The source art has transparent margins; this nested viewBox frames its physical panel without processing the raster. -->
+  <svg x="0" y="0" width="620" height="300" viewBox="443 0 887 887" preserveAspectRatio="none" overflow="hidden"><image href="assets/g20-console.png" width="1774" height="887" preserveAspectRatio="none"/></svg>
+  <g class="ck-btns g20-keys" font-family="system-ui, sans-serif" font-size="11" font-weight="600" text-anchor="middle">
+    <g class="ck-btn" data-btn="dsc" transform="translate(78 56)"><rect class="hit-area" x="-34" y="-12" width="68" height="24" rx="4"/><text y="4">DSC OFF</text></g>
+    <g class="ck-btn off" data-btn="park" transform="translate(78 85)"><rect class="hit-area" x="-34" y="-12" width="68" height="24" rx="4"/><text y="4">P ASSIST</text></g>
+    <g class="ck-btn off" data-btn="cam" transform="translate(78 111)"><rect class="hit-area" x="-34" y="-12" width="68" height="24" rx="4"/><text y="4">CAMERA</text></g>
+    <g class="ck-btn ck-start" data-btn="start" transform="translate(80 147)">
+      <ellipse rx="31" ry="16" fill="url(#g20KnobMetal)" stroke="#171b20" stroke-width="1"/><ellipse class="ck-lamp" rx="27" ry="13" fill="url(#g20StartButton)"/>
+      <text y="-4" font-size="8.5">START</text><text y="3.5" font-size="7.1">ENGINE</text><text y="11" font-size="8.2">STOP</text>
     </g>
-    <g class="ck-btn ck-mode" data-btn="SPORT" transform="translate(56 190)"><rect x="-40" y="-13" width="80" height="26" rx="5"/><rect class="ck-led" x="-36" y="-2" width="4" height="4" rx="1"/><text x="4" y="3.5">SPORT</text></g>
-    <g class="ck-btn ck-mode" data-btn="COMFORT" transform="translate(56 220)"><rect x="-40" y="-13" width="80" height="26" rx="5"/><rect class="ck-led" x="-36" y="-2" width="4" height="4" rx="1"/><text x="4" y="3.5">COMFORT</text></g>
-    <g class="ck-btn ck-mode" data-btn="ECO PRO" transform="translate(56 250)"><rect x="-40" y="-13" width="80" height="26" rx="5"/><rect class="ck-led" x="-36" y="-2" width="4" height="4" rx="1"/><text x="4" y="3.5">ECO PRO</text></g>
-    <g class="ck-btn ck-hold" data-btn="autoh" transform="translate(56 279)"><rect x="-40" y="-11" width="80" height="22" rx="5"/><rect class="ck-led" x="-36" y="-2" width="4" height="4" rx="1"/><text x="4" y="3.5">AUTO H</text></g>
+    <g class="ck-btn ck-mode" data-btn="SPORT" transform="translate(82 181)"><rect class="hit-area" x="-35" y="-12" width="70" height="24" rx="4"/><rect class="ck-led" x="-33" y="-2" width="4" height="4" rx="1.5"/><text x="3" y="4">SPORT</text></g>
+    <g class="ck-btn ck-mode" data-btn="COMFORT" transform="translate(84 208)"><rect class="hit-area" x="-35" y="-12" width="70" height="24" rx="4"/><rect class="ck-led" x="-33" y="-2" width="4" height="4" rx="1.5"/><text x="3" y="4">COMFORT</text></g>
+    <g class="ck-btn ck-mode" data-btn="ECO PRO" transform="translate(86 233)"><rect class="hit-area" x="-35" y="-12" width="70" height="24" rx="4"/><rect class="ck-led" x="-33" y="-2" width="4" height="4" rx="1.5"/><text x="3" y="4">ECO PRO</text></g>
+    <g class="ck-btn ck-epb" data-btn="epb" transform="translate(176 266)"><rect class="hit-area" x="-69" y="-17" width="138" height="34" rx="5"/><circle r="10" fill="none" stroke-width="1.8"/><path d="M-14 -6q-5 6 0 12M14 -6q5 6 0 12" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".75"/><text y="4.6" font-size="12.5">P</text></g>
+    <g class="ck-btn ck-hold" data-btn="autoh" transform="translate(288 266)"><rect class="hit-area" x="-33" y="-17" width="66" height="34" rx="5"/><rect class="ck-led" x="-26" y="-2" width="4" height="4" rx="1.3"/><text x="4" y="4">AUTO H</text></g>
+    <g class="ck-btn off" data-btn="media" transform="translate(366 54)"><rect class="hit-area" x="-38" y="-18" width="76" height="36" rx="5"/><text y="4">MEDIA</text></g>
+    <g class="ck-btn" data-btn="home" transform="translate(442 54)"><rect class="hit-area" x="-35" y="-18" width="70" height="36" rx="5"/><text y="4">HOME</text></g>
+    <g class="ck-btn off" data-btn="map" transform="translate(517 43)"><rect class="hit-area" x="-34" y="-12" width="68" height="24" rx="4"/><text y="4">MAP</text></g>
+    <path d="M487 54H549" stroke="#08090b" stroke-width="1"/>
+    <g class="ck-btn off" data-btn="nav" transform="translate(517 64)"><rect class="hit-area" x="-34" y="-10" width="68" height="20" rx="4"/><text y="4">NAV</text></g>
+    <g class="ck-btn" data-btn="back" transform="translate(365 221)"><rect class="hit-area" x="-38" y="-19" width="76" height="38" rx="5"/><text y="4">BACK</text></g>
+    <g class="ck-btn off" data-btn="tel" transform="translate(442 222)"><rect class="hit-area" x="-35" y="-19" width="70" height="38" rx="5"/><text y="4">TEL</text></g>
+    <g class="ck-btn off" data-btn="option" transform="translate(517 221)"><rect class="hit-area" x="-35" y="-19" width="70" height="38" rx="5"/><text y="4">OPTION</text></g>
   </g>
-  <!-- the gear selector: its tray, the marks, the lever (monostable: it comes back), the parking brake -->
-  <rect x="108" y="14" width="168" height="214" rx="14" fill="#0a0b0d" stroke="#2a2e35"/>
-  <g class="ck-gears" font-family="system-ui, sans-serif" font-weight="700" text-anchor="middle">
-    <text class="ck-g" data-g="R" x="252" y="86" font-size="15">R</text>
-    <text class="ck-g" data-g="N" x="252" y="116" font-size="15">N</text>
-    <text class="ck-g" data-g="D" x="252" y="146" font-size="15">D</text>
-    <path d="M 240 92 L 264 92 M 240 122 L 264 122" stroke="#3a4049" stroke-width="1.2"/>
-    <text class="ck-g" data-g="S" x="138" y="182" font-size="12">M/S</text>
-    <text class="ck-g ck-gm" data-g="-" x="138" y="160" font-size="15">−</text>
-    <text class="ck-g ck-gm" data-g="+" x="138" y="206" font-size="15">+</text>
-  </g>
+  <!-- Selector travels independently. The P and gear glyphs are drawn on its face, not baked into the image. -->
+  <ellipse cx="207" cy="193" rx="55" ry="20" fill="#030506" opacity=".78"/>
   <g class="ck-lever">
-    <path d="M 168 52 C 168 40 176 32 192 32 C 208 32 216 40 216 52 L 222 176 C 222 196 210 206 192 206 C 174 206 162 196 162 176 Z" fill="url(#ckGlass)" stroke="#0a0b0d" stroke-width="1.5"/>
-    <path d="M 178 46 C 182 40 188 38 194 38" stroke="#9aa4b1" stroke-width="2" fill="none" opacity=".6"/>
-    <g class="ck-pbtn"><rect x="178" y="58" width="28" height="22" rx="4" fill="#15181c" stroke="#4a515b"/><text x="192" y="74" font-family="system-ui, sans-serif" font-size="13" font-weight="700" text-anchor="middle">P</text></g>
+    <image href="assets/g20-gear.png" x="141" y="21" width="136" height="191" preserveAspectRatio="xMidYMid meet"/>
+    <g class="ck-pbtn"><rect x="191" y="43" width="33" height="20" rx="5" fill="#202329" stroke="#899197" stroke-width=".8"/><text x="207.5" y="57.5" font-family="system-ui, sans-serif" font-size="14" font-weight="700" text-anchor="middle">P</text></g>
+    <g class="g20-shift-print" font-family="system-ui, sans-serif" font-weight="700" font-size="14" text-anchor="middle">
+      <g class="ck-g" data-g="R"><rect class="shift-hit" x="193" y="67" width="29" height="21" rx="3"/><text x="207.5" y="83">R</text></g>
+      <g class="ck-g" data-g="N"><rect class="shift-hit" x="193" y="90" width="29" height="21" rx="3"/><text x="207.5" y="106">N</text></g>
+      <g class="ck-g" data-g="D"><rect class="shift-hit" x="193" y="113" width="29" height="21" rx="3"/><text x="207.5" y="129">D</text></g>
+      <path d="M198 87H217M198 110H217" stroke="#68727c" stroke-opacity=".72" stroke-width=".65"/>
+    </g>
   </g>
-  <g class="ck-btn ck-epb" data-btn="epb">
-    <rect x="108" y="238" width="168" height="54" rx="12" fill="#16191d" stroke="#2a2e35"/>
-    <circle cx="192" cy="265" r="15" fill="none" stroke-width="2"/><text x="192" y="270.5" font-family="system-ui, sans-serif" font-size="14" font-weight="700" text-anchor="middle">P</text>
+  <g class="g20-shift-side" transform="translate(13 0)" font-family="system-ui, sans-serif" font-weight="650" text-anchor="middle">
+    <g class="ck-g ck-gm" data-g="-"><rect class="shift-hit" x="111" y="106" width="28" height="22" rx="4"/><text x="125" y="122" font-size="15">−</text></g>
+    <g class="ck-g" data-g="S"><rect class="shift-hit" x="111" y="130" width="28" height="20" rx="4"/><text x="125" y="144" font-size="10">M/S</text></g>
+    <g class="ck-g ck-gm" data-g="+"><rect class="shift-hit" x="111" y="151" width="28" height="22" rx="4"/><text x="125" y="167" font-size="15">+</text></g>
   </g>
-  <!-- right: the controller's own panel -->
-  <rect x="290" y="14" width="314" height="278" rx="24" fill="#16191d" stroke="#2a2e35"/>
-  <g fill="none" stroke="#0a0b0d" stroke-width="2.2" stroke-linecap="round">
-    <path d="M 404 30 Q 412 70 414 100"/><path d="M 500 30 Q 492 70 490 100"/>
-    <path d="M 330 62 L 380 62"/><path d="M 524 62 L 574 62"/>
-    <path d="M 384 268 Q 384 248 400 236"/><path d="M 520 268 Q 520 248 504 236"/>
-  </g>
-  <g class="ck-btns" font-family="system-ui, sans-serif" font-size="11" font-weight="600" text-anchor="middle">
-    <g class="ck-btn off" data-btn="media" transform="translate(355 44)"><rect x="-34" y="-13" width="68" height="26" rx="6"/><text y="4">MEDIA</text></g>
-    <g class="ck-btn" data-btn="home" transform="translate(452 36)"><rect x="-34" y="-13" width="68" height="26" rx="6"/><text y="4">HOME</text></g>
-    <g class="ck-btn off" data-btn="map" transform="translate(549 44)"><rect x="-34" y="-13" width="68" height="26" rx="6"/><text y="4">MAP</text></g>
-    <g class="ck-btn off" data-btn="tel" transform="translate(355 82)"><rect x="-34" y="-13" width="68" height="26" rx="6"/><text y="4">TEL</text></g>
-    <g class="ck-btn off" data-btn="nav" transform="translate(549 82)"><rect x="-34" y="-13" width="68" height="26" rx="6"/><text y="4">NAV</text></g>
-    <g class="ck-btn" data-btn="back" transform="translate(350 274)"><rect x="-34" y="-13" width="68" height="26" rx="6"/><text y="4">BACK</text></g>
-    <g class="ck-btn off" data-btn="option" transform="translate(554 274)"><rect x="-38" y="-13" width="76" height="26" rx="6"/><text y="4">OPTION</text></g>
-  </g>
-  <!-- which way it was turned: an arc that shows for a moment -->
-  <g class="ck-turn" transform="translate(${KX} ${KY})">
+  <g class="ck-turn" transform="translate(${KX} ${KY}) scale(${KNOB_SX} ${KNOB_SY})">
     <path class="cw" d="M 30 -76 A 82 82 0 0 1 76 -30" fill="none" stroke="#3d9cff" stroke-width="4" stroke-linecap="round"/><path class="cw" d="M 79 -19 L 82 -35 L 68 -31 Z" fill="#3d9cff"/>
     <path class="ccw" d="M -30 -76 A 82 82 0 0 0 -76 -30" fill="none" stroke="#3d9cff" stroke-width="4" stroke-linecap="round"/><path class="ccw" d="M -79 -19 L -82 -35 L -68 -31 Z" fill="#3d9cff"/>
   </g>
   <g transform="translate(${KX} ${KY})">
     <g class="ck-knob">
-      <circle r="72" fill="#060708"/>
-      <g class="ck-rot" data-part="knob">
-        <circle r="69" fill="url(#ckChrome)"/>
-        <circle r="66" fill="none" stroke="#3a3f46" stroke-width="7" stroke-dasharray="1.5 2.4" opacity=".8"/>
+      <g transform="scale(${KNOB_SX} ${KNOB_SY})">
+        <circle r="75" cy="4" fill="#040609" stroke="#444e57" stroke-width=".8"/>
+        <g class="ck-rot" data-part="knob"><circle r="70" fill="url(#g20KnobMetal)"/><circle r="65.5" fill="none" stroke="url(#g20Knurl)" stroke-width="8"/><circle r="69.7" fill="none" stroke="#f1f2f3" stroke-opacity=".72" stroke-width=".8"/><circle r="61" fill="#11151a" stroke="#8a9098" stroke-width=".7"/></g>
+        <circle class="ck-pad" r="57.5" fill="url(#g20KnobCap)" stroke="#090c0f" stroke-width="1.4"/>
+        <path d="M-45 -34A56 56 0 0 1 44 -34" stroke="#adb3b7" stroke-opacity=".3" fill="none" stroke-width="1.2"/>
+        <g class="ck-arrows"><path data-dir="N" d="M -9 -33 L 0 -42 L 9 -33"/><path data-dir="S" d="M -9 33 L 0 42 L 9 33"/><path data-dir="W" d="M -33 -9 L -42 0 L -33 9"/><path data-dir="E" d="M 33 -9 L 42 0 L 33 9"/></g>
+        <circle class="ck-dot" r="3" fill="#555d66"/>
       </g>
-      <circle r="58" fill="#0d0f12" stroke="#4d535c" stroke-width="1"/>
-      <circle class="ck-pad" r="56" fill="url(#ckTouch)"/>
-      <!-- the arrows printed on the touchpad: the one pushed lights -->
-      <g class="ck-arrows">
-        <path data-dir="N" d="M -9 -33 L 0 -42 L 9 -33"/><path data-dir="S" d="M -9 33 L 0 42 L 9 33"/>
-        <path data-dir="W" d="M -33 -9 L -42 0 L -33 9"/><path data-dir="E" d="M 33 -9 L 42 0 L 33 9"/>
-      </g>
-      <circle class="ck-dot" r="4" fill="#2c3139"/>
     </g>
   </g>
+  </svg>
 </svg>`;
 
 export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
@@ -172,6 +141,12 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
   box.replaceChildren(wheelCard, pedalCard, ctlCard);
 
   const wheelSA = wheelCard.querySelector('.ck-sa');
+  const cruiseKeys = [...wheelCard.querySelectorAll('.ck-cruise-key')];
+  const accSupported = () => Number.isInteger((car.extra || {}).assistGap) && !!(car.world && car.world.demoAccGap);
+  const accCurrent = () => Number((car.extra || {}).assist) || 0;
+  const nearestLegacy = (n) => [60, 90, 120].reduce((a, b) => Math.abs(b - n) < Math.abs(a - n) ? b : a);
+  const setSpeed = (n) => accSupported() ? clamp(Math.round(n), 30, 210) : nearestLegacy(n);
+  const resumeSpeed = () => accSupported() ? setSpeed(Number((car.extra || {}).assistResume) || Number(car.v.speed) || 60) : nearestLegacy(Number(car.v.speed) || 60);
   const wheelRot = wheelCard.querySelector('.ck-rot'), knob = ctlCard.querySelector('.ck-knob'), knobRot = ctlCard.querySelector('.ck-knob .ck-rot');
   const lever = ctlCard.querySelector('.ck-lever');
   const accel = pedalCard.querySelector('.ck-accel .ck-mv'), brake = pedalCard.querySelector('.ck-brake .ck-mv');
@@ -183,9 +158,13 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
     const steer = K.hand.steer !== null ? K.hand.steer : Number(v.steer) || 0;
     wheelRot.style.transform = `rotate(${steer}deg)`;
     wheelOut.textContent = '조향각 ' + (steer > 0 ? '+' : '') + Math.round(steer) + '°' + (Math.abs(steer) < 3 ? ' (직진)' : steer < 0 ? ' (왼쪽)' : ' (오른쪽)');
-    const semi = (Number(x.assist) || 0) > 0 || ((x.adas && x.adas.stw) || 'off') !== 'off';
-    wheelSA.classList.toggle('on', semi);
-    if (semi) wheelOut.textContent += ' · 반자율 켬';
+    wheelSA.classList.toggle('on', ((x.adas && x.adas.stw) || 'off') !== 'off');
+    const gapKey = wheelCard.querySelector('[data-cruise="gap"]');
+    gapKey.classList.toggle('disabled', !accSupported());
+    gapKey.setAttribute('aria-disabled', String(!accSupported()));
+    gapKey.classList.toggle('gap-selected', accSupported() && !!x.assistGapControl && accCurrent() > 0);
+    if (accCurrent() > 0) wheelOut.textContent += ` · ACC ${accCurrent()} km/h` + (accSupported() ? ` · 거리 ${x.assistGap}` : '');
+    if (((x.adas && x.adas.stw) || 'off') !== 'off') wheelOut.textContent += ' · 반자율 켬';
     const ind = x.indicator || 'off';
     indL.classList.toggle('on', ind === 'left' || ind === 'both'); indR.classList.toggle('on', ind === 'right' || ind === 'both');
     const p = K.hand.pedal !== null ? K.hand.pedal : clamp(Number(v.pedal) || 0, 0, 100);
@@ -256,7 +235,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
     let last = 0;
     const set = (deg) => { K.hand.steer = clamp(Math.round(deg), -450, 450); veh(); const t = performance.now(); if (t - last > 40) { last = t; manualSet({ steer: K.hand.steer }); } };
     drag(svg, (e) => {
-      if (e.target.closest && e.target.closest('.ck-sa')) return null;
+      if (e.target.closest && e.target.closest('.ck-cruise-key')) return null;
       const a0 = Math.atan2(local(svg, e).y, local(svg, e).x), s0 = Number(car.v.steer) || 0;
       let prev = a0, acc = 0;
       return {
@@ -264,16 +243,40 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
         end: () => { if (K.hand.steer !== null) manualSet({ steer: K.hand.steer }); K.hand.steer = null; },
       };
     });
-    svg.addEventListener('dblclick', (e) => { if (e.target.closest && e.target.closest('.ck-sa')) return; manualSet({ steer: 0 }); veh(); });
-    // (1.29.1) the driving assistant: the cruise control and the steering assist on together, pressed again both off.
-    // The set speed: the panel's (60 · 90 · 120) nearest the speed now
-    wheelSA.append(Object.assign(document.createElementNS(NS, 'title'), { textContent: '반자율주행: 크루즈 + 조향 보조를 한 번에 켜고 끔' }));
-    wheelSA.addEventListener('click', () => {
-      const x = car.extra || {}, on = (Number(x.assist) || 0) > 0 || ((x.adas && x.adas.stw) || 'off') !== 'off';
-      const kmh = Number(car.v.speed) || 0, set = on ? 0 : [60, 90, 120].reduce((a, b) => (Math.abs(b - kmh) < Math.abs(a - kmh) ? b : a));
-      send({ t: 'extra', k: 'assist', v: set });
-      send({ t: 'adas', op: 'stw', v: on ? 'off' : 'green' });
-      wheelSA.classList.add('hit'); setTimeout(() => wheelSA.classList.remove('hit'), 220);
+    svg.addEventListener('dblclick', (e) => { if (e.target.closest && e.target.closest('.ck-cruise-key')) return; manualSet({ steer: 0 }); veh(); });
+    // All controls are the photo's live left-spoke hit regions; they move with the wheel.
+    const put = (k, v) => send({ t: 'extra', k, v });
+    const cruise = (val, steer) => {
+      put('assist', val);
+      if (steer !== undefined) send({ t: 'adas', op: 'stw', v: steer ? 'green' : 'off' });
+    };
+    const keyAction = (key, shifted) => {
+      const name = key.dataset.cruise, x = car.extra || {}, now = accCurrent();
+      const steerOn = ((x.adas && x.adas.stw) || 'off') !== 'off';
+      if (name === 'assist') cruise(now || steerOn ? 0 : setSpeed(Number(car.v.speed) || 60), !(now || steerOn));
+      else if (name === 'resume') cruise(now || steerOn ? 0 : resumeSpeed(), now || steerOn ? false : undefined);
+      else if (name === 'set') cruise(setSpeed(Number(car.v.speed) || 60));
+      else if (name === 'plus' || name === 'minus') {
+        const sign = name === 'plus' ? 1 : -1;
+        if (accSupported()) {
+          const value = setSpeed((now || resumeSpeed()) + sign * (shifted ? 10 : 1));
+          put(now ? 'assist' : 'assistResume', value);
+        } else if (now) {
+          const list = [60, 90, 120];
+          put('assist', list[clamp(list.indexOf(nearestLegacy(now)) + sign, 0, 2)]);
+        }
+      } else if (name === 'gap' && accSupported()) {
+        const level = ((x.assistGap - 1 + (shifted ? 3 : 1)) % 4) + 1;
+        put('assistGap', level);
+      } else return;
+      key.classList.add('hit'); setTimeout(() => key.classList.remove('hit'), 220);
+    };
+    cruiseKeys.forEach(key => {
+      key.addEventListener('click', e => keyAction(key, e.shiftKey));
+      key.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault(); e.stopPropagation(); if (!e.repeat) keyAction(key, e.shiftKey);
+      });
     });
     indL.onclick = () => send({ t: 'extra', k: 'indicator', v: (car.extra || {}).indicator === 'left' ? 'off' : 'left' });
     indR.onclick = () => send({ t: 'extra', k: 'indicator', v: (car.extra || {}).indicator === 'right' ? 'off' : 'right' });
@@ -299,7 +302,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
   // the controller: the mouse wheel over it turns it; the ring dragged round turns it; the middle pressed presses it,
   // pushed off the middle (a drag past its edge) pushes it that way; the arrows on it push it too
   {
-    const svg = svgOf(ctlCard);
+    const svg = ctlCard.querySelector('.g20-console-inner');
     let acc = 0;
     svg.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -307,7 +310,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
       const n = Math.trunc(acc);
       if (n) { acc -= n; ctl.turn(n); }
     }, { passive: false });
-    const atKnob = (e) => { const p = local(svg, e); return { x: p.x - KX, y: p.y - KY }; };
+    const atKnob = (e) => { const p = local(svg, e); return { x: (p.x - KX) / KNOB_SX, y: (p.y - KY) / KNOB_SY }; };
     drag(knob, (e) => {
       const p0 = atKnob(e), r = Math.hypot(p0.x, p0.y);
       if (r > 74) return null;
@@ -371,6 +374,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
       say({ N: '레버 앞으로', S: '레버 뒤로', W: '레버 왼쪽', E: '레버 오른쪽' }[d]);
     }
     drag(lever, (e) => {
+      if (e.target.closest && e.target.closest('.ck-g')) return null;
       const p0 = local(svg, e), onP = e.target.closest && e.target.closest('.ck-pbtn');
       let dir = null;
       return {
