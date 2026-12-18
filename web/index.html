@@ -199,7 +199,8 @@
     <div class="lbl">좌회전 화살표 <span class="dim" style="font-size:11px">빨강 · 노랑 · 초록과 함께 켜짐 (4구 신호등)</span></div><div class="seg2" id="adasArrowSeg"></div>
     <div class="lbl">차선 (전방 카메라) <span class="dim" style="font-size:11px">ADAS 테마의 도로 모양 · 차선 변경</span></div><div class="seg2" id="adasLanesSeg"></div>
     <div class="lbl"><b>주행 보조</b> <span class="dim" style="font-size:11px">HUD에 앞차 · 차선 · 설정 속도, Layouts ADAS 테마의 핸들 표시</span></div>
-    <div class="lbl">크루즈 설정 속도</div><div class="seg2" id="assistSeg"></div>
+    <!-- (1.30.2) the cruise control: on / off and its set speed in one place (no more fixed 60 · 90 · 120 buttons) -->
+    <div class="lbl">크루즈 <span class="dim" style="font-size:11px">켜면 설정 속도로 · 핸들 왼쪽 버튼과 같은 값</span></div><div class="seg2" id="assistSeg"></div>
     <div class="row" id="accSpeedRow"><label for="accSpeedIn">설정 속도</label><input id="accSpeedIn" type="number" min="30" max="210" step="1" aria-label="크루즈 설정 속도"><span>km/h</span><button id="accSpeedApply">SET</button></div>
     <div class="lbl">차간거리 설정</div><div class="seg2" id="assistGapSeg"></div>
     <div id="accGapNote" class="dim" style="font-size:11px"></div>

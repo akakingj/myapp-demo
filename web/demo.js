@@ -445,11 +445,14 @@ function buildCar() {
   seg($('#hudSizeSeg'), [['full', '전체 보기'], ['low', '줄여 보기']], (v) => send({ t: 'extra', k: 'hudSize', v }));
   seg($('#limitSeg'), [[0, '없음'], [30, '30'], [50, '50'], [60, '60'], [80, '80'], [100, '100'], [120, '120']], (v) => send({ t: 'extra', k: 'limit', v }));
   seg($('#guideSeg'), [[false, '끔'], [true, '켬']], (v) => send({ t: 'extra', k: 'guiding', v }));
-  seg($('#assistSeg'), [[0, '끔'], [60, '켬 60'], [90, '켬 90'], [120, '켬 120']], (v) => send({ t: 'extra', k: 'assist', v }));
-  seg($('#assistGapSeg'), [1, 2, 3, 4].map(n => [n, n + '단계']), v => { if (Number.isInteger(Car.extra.assistGap) && !!(Car.world && Car.world.demoAccGap)) send({ t: 'extra', k: 'assistGap', v }); });
+  // (1.30.2) the cruise control: on (at the last set speed, as the wheel's RES) / off; SET: the speed (while off: the next start's)
+  const accIn = () => { const n = Number($('#accSpeedIn').value); return Number.isInteger(n) && n >= 30 && n <= 210 ? n : 0; };
+  seg($('#assistSeg'), [[false, '끔'], [true, '켬']], (on) => send({ t: 'extra', k: 'assist', v: on ? (Car.extra.assistResume || 60) : 0 }));
+  seg($('#assistGapSeg'), [1, 2, 3, 4].map(n => [n, n + '단계']), (v) => send({ t: 'extra', k: 'assistGap', v }));
   $('#accSpeedApply').onclick = () => {
-    const n = Number($('#accSpeedIn').value);
-    if (Number.isInteger(Car.extra.assistGap) && !!(Car.world && Car.world.demoAccGap) && Number.isInteger(n) && n >= 30 && n <= 210) send({ t: 'extra', k: 'assist', v: n });
+    const n = accIn(); if (!n) return;
+    send({ t: 'extra', k: (Number(Car.extra.assist) || 0) > 0 ? 'assist' : 'assistResume', v: n });
+    $('#accSpeedIn').blur();                  // (so the wheel's + / − show in it again)
   };
   $('#accSpeedIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('#accSpeedApply').click(); });
   seg($('#wazeSeg'), WAZE, (v) => send({ t: 'extra', k: 'waze', v }));
@@ -523,17 +526,16 @@ function syncCar() {
     if (typeof x.tripMin === 'number') { set('#tripH', Math.floor(x.tripMin / 60)); set('#tripM', x.tripMin % 60); }
   }
   segSync($('#kindSeg'), Car.kind || 'petrol');
-  segSync($('#hudSizeSeg'), Car.extra.hudSize || 'full'); segSync($('#limitSeg'), Car.extra.limit === undefined ? 60 : Car.extra.limit); segSync($('#guideSeg'), Car.extra.guiding === true); segSync($('#assistSeg'), Number(Car.extra.assist) || 0);
+  segSync($('#hudSizeSeg'), Car.extra.hudSize || 'full'); segSync($('#limitSeg'), Car.extra.limit === undefined ? 60 : Car.extra.limit); segSync($('#guideSeg'), Car.extra.guiding === true); segSync($('#assistSeg'), (Number(Car.extra.assist) || 0) > 0);
   {
-    const x = Car.extra, enhanced = Number.isInteger(x.assistGap) && !!(Car.world && Car.world.demoAccGap), speed = Number(x.assist) || 0, gap = Car.world && Car.world.demoAccGap;
-    const input = $('#accSpeedIn'); input.disabled = !enhanced; $('#accSpeedApply').disabled = !enhanced;
-    if (document.activeElement !== input && enhanced) input.value = speed || x.assistResume || 60;
-    $('#assistGapSeg').querySelectorAll('button').forEach(b => { b.disabled = !enhanced; });
-    segSync($('#assistGapSeg'), enhanced ? x.assistGap : '');
+    const x = Car.extra, speed = Number(x.assist) || 0, gap = Car.world && Car.world.demoAccGap, step = Number(x.assistGap) || 2;
+    const input = $('#accSpeedIn');
+    if (document.activeElement !== input) input.value = speed || x.assistResume || 60;
+    segSync($('#assistGapSeg'), step);
     const numGap = gap && Number.isFinite(gap.measured) ? ' · 앞차 ' + gap.measured.toFixed(1) + ' m' : ' · 앞차 없음';
-    $('#accGapNote').textContent = !enhanced ? '차간거리와 1 km/h 단위 설정은 데모 서버 패치가 필요합니다.' : 'ACC ' + (speed ? speed + ' km/h' : '대기') + ' · 거리 ' + x.assistGap + '단계' + (gap ? ' · 데모 목표 ' + gap.target.toFixed(1) + ' m' + numGap : '');
-    const status = $('#accReadout'); status.hidden = !speed && !(enhanced && x.assistGapControl);
-    status.textContent = (speed ? 'ACC ' + speed + ' km/h' : 'ACC 대기') + (enhanced ? ' · 거리 ' + x.assistGap + '/4' : '');
+    $('#accGapNote').textContent = 'ACC ' + (speed ? speed + ' km/h' : '대기') + ' · 거리 ' + step + '단계' + (gap ? ' · 데모 목표 ' + gap.target.toFixed(1) + ' m' + numGap : '');
+    const status = $('#accReadout'); status.hidden = !speed && !x.assistGapControl;
+    status.textContent = (speed ? 'ACC ' + speed + ' km/h' : 'ACC 대기') + ' · 거리 ' + step + '/4';
   }
   $('#kindNote').textContent = Car.kindFrom === 'profile' ? '카프로필 엔진 설정대로' : '카프로필 엔진: 자동 (데모 차량 신호로 감지)';
   // (the drive battery's values: a plug-in hybrid's only; the ignition timing: not a diesel's)

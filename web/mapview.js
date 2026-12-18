@@ -265,6 +265,13 @@ export function makeMapView({ cv, get }) {
     // Keep the apps view, camera and shared external window unmodified.
     const mapValues = stockPanel && kind !== 'front' ? { ...(x || {}), night: true } : (x || {});
     try { (kind === 'phone' ? phone : kind === 'own' ? own : front)(v || {}, mapValues, nav || null, world || null); } finally { c.restore(); }
+    // (1.30.2) the stock cluster: the map as dim as its black LCD (colours muted, darker), the camera's picture as it is
+    if (stockPanel && kind !== 'front') {
+      c.save();
+      c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.globalAlpha = 0.55; c.fillRect(0, 0, W, H);
+      c.globalCompositeOperation = 'source-over'; c.fillStyle = '#020409'; c.globalAlpha = 0.5; c.fillRect(0, 0, W, H);
+      c.restore();
+    }
   }
   return { draw };
 }
