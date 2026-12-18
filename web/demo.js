@@ -458,6 +458,7 @@ function buildCar() {
   $('#mapView').onclick = () => send({ t: 'mapView' });
   mapPicture();
   seg($('#indSeg'), INDS, (v) => send({ t: 'extra', k: 'indicator', v }));
+  $('#hazardDash').onclick = () => send({ t: 'extra', k: 'indicator', v: Car.extra.indicator === 'both' ? 'off' : 'both' });
   seg($('#nightSeg'), NIGHTS, (v) => send({ t: 'extra', k: 'night', v }));
   // (1.29.0) the odometer and the trip: each sent as it is changed (an empty trip: no value)
   const put = (k, v) => send({ t: 'extra', k, v });
@@ -512,6 +513,9 @@ function syncCar() {
   $('#phase').textContent = Car.mode === 'auto' ? (PHASE_KO[Car.phase] || '') : '';
   segSync($('#stageSeg'), Car.v.stage); segSync($('#modeSeg'), Car.v.driveMode); segSync($('#wazeSeg'), Car.extra.waze);
   segSync($('#indSeg'), Car.extra.indicator || 'off'); segSync($('#nightSeg'), !!Car.extra.night); document.body.classList.toggle('scene-night', !!Car.extra.night);
+  const hazard = Car.extra.indicator === 'both';
+  $('#hazardDash').setAttribute('aria-pressed', String(hazard));
+  $('#hazardDash').title = hazard ? '비상등 끄기' : '비상등 켜기';
   { // (the odometer and the trip as they go on; a box being typed in is left alone)
     const x = Car.extra, set = (id, v) => { const e = $(id); if (e && document.activeElement !== e && e.value !== String(v)) e.value = v; };
     if (typeof x.odo === 'number') set('#odoIn', Math.floor(x.odo));
@@ -703,9 +707,7 @@ const Cluster = (() => {
     });
     // what shows of the stock cluster: nothing over the whole panel (no layout shown) -> the sketch of the stock dials
     placeMap(mr, picRect());
-    const note = $('#clusterNote');
-    if (!panelOn) { note.style.display = 'flex'; note.innerHTML = '순정 계기판 (모형)<small>' + (Stock.on ? '계기판 앱의 화면을 숨기고 순정 모습으로 보는 중' : vis.length ? '계기판 앱이 지도 자리 · HUD에만 그리는 중' : 'AK Cluster Layouts · Centre가 꺼져 있습니다 (각 앱 설정의 "계기판에 표시")') + '</small>'; }
-    else note.style.display = 'none';
+    $('#clusterNote').style.display = 'none';
     $('#mock').style.display = $('#mockTop').style.display = panelOn ? 'none' : '';
     $('#map').classList.toggle('stock', !panelOn);       // (1.25.0: the stock cluster shows the slot's middle 746 of 1088)
     // (the KOMBI draws its AUTO H under the apps' layers: over a layout only the layout's own word - AK Cluster Layouts' auto_hold.js -
@@ -716,7 +718,7 @@ const Cluster = (() => {
     imgCache.forEach((e, k) => { if (!used.has(k)) imgCache.delete(k); });
     const err = $('#clusterErr');
     if (errors.size) { err.style.display = 'block'; err.textContent = '셰이더 오류:\n' + Array.from(errors).slice(0, 4).join('\n\n'); } else err.style.display = 'none';
-    $('#clusterInfo').textContent = Array.from(apps.keys()).map((a) => (S.titles[a] || a) + ' ' + apps.get(a).filter((L) => L.kind !== 'asset' && L.vis).length).join(' · ') + (apps.size ? ' 레이어' : '');
+    $('#clusterInfo').textContent = (!panelOn ? '순정 스타일 모형' + (apps.size ? ' · ' : '') : '') + Array.from(apps.keys()).map((a) => (S.titles[a] || a) + ' ' + apps.get(a).filter((L) => L.kind !== 'asset' && L.vis).length).join(' · ') + (apps.size ? ' 레이어' : '');
   }
   let placed = '';
   function placeMap(r, pic) {
@@ -730,6 +732,7 @@ const Cluster = (() => {
     const t = Lights ? Lights.turn() : { l: false, r: false };
     $('#turnL').style.display = t.l ? 'block' : 'none';
     $('#turnR').style.display = t.r ? 'block' : 'none';
+    $('#hazardDash').classList.toggle('flash', Car.extra.indicator === 'both' && t.l && t.r);
   }
   function frame() {
     blink();
@@ -814,101 +817,163 @@ $('#clusterSrc').value = Stock.on ? 'stock' : 'apps';
 $('#clusterSrc').onchange = (e) => { Stock.set(e.target.value === 'stock'); Cluster.redraw(); };
 $('#carView').onchange = (e) => { carView = e.target.value; try { localStorage.setItem(CV_KEY, carView); } catch (x) { /* this visit only */ } glassView(); };
 
-/* the stock cluster (while no layout draws the whole panel): the car's own ID7 cluster as AK Cluster Layouts' Stock card
- * draws it (the cluster apps repository's tools/stock_preview.py, line by line: no BMW picture), here with the car's values: the two
- * framed scales (their band in the drive mode's colour, a mark at the speed and the rpm), the map between them, the
- * speed, the drive mode and the gear; its bottom row is the strip's (#strip). Two canvases: under the map (#mock: the
- * glass, a map of its own) and over it (#mockTop: the frames and the readings), so a map on the cluster (Waze, an
- * app's map layers) sits between the scales as the car's does */
+/* Original G20-era inspired stock fallback: 1920x720, two cached layers.
+ * The real app canvases, map slot, bottom strip and telltales are deliberately left alone.
+ * Values and indicators always come from the demo's car, not from the illustration. */
 const Mock = (() => {
-  const OUTER = [[697, 30], [295, 88], [112, 248], [90, 356], [200, 596], [510, 630], [760, 646]];
-  const INNER = OUTER.map(([x, y], i) => [x + [0, 14, 19, 20, 15, 0, 0][i], y + [20, 17, 9, 0, -14, -18, -18][i]]);
-  const NUMP = OUTER.map(([x, y], i) => [x + [0, 40, 60, 66, 52, 0, 0][i], y + [62, 54, 34, 0, -42, -52, -52][i]]);
-  const SPEED = { n: [0, 20, 40, 60, 100, 140, 200, 260], t: [0.84, 0.74, 0.62, 0.5, 0.36, 0.23, 0.12, 0.02] };
-  const RPM = { n: [0, 1, 2, 3, 4, 5, 6, 7], t: [0.84, 0.74, 0.62, 0.5, 0.38, 0.26, 0.14, 0.03] };
-  const BAND = { SPORT: '#be1418', 'SPORT+': '#be1418', 'ECO PRO': '#1c7fd6', COMFORT: '#8a96a8' };
-  const FONT = 'Segoe UI, Arial, sans-serif';
-  const at = (pts, t) => {          // the point a share t along a polyline
-    const seg = []; let all = 0;
-    for (let i = 0; i < pts.length - 1; i++) { const L = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); seg.push(L); all += L; }
-    let d = t * all;
-    for (let i = 0; i < seg.length; i++) { if (d <= seg[i] || i === seg.length - 1) { const u = seg[i] ? d / seg[i] : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u]; } d -= seg[i]; }
-    return pts[pts.length - 1];
+  const W = 1920, H = 720, FONT = '"Segoe UI", Arial, sans-serif';
+  const palette = {
+    COMFORT: { accent: '#c0a28f', bright: '#e5b3a0', edge: '#4e3a36' },
+    SPORT: { accent: '#e14743', bright: '#ff7756', edge: '#542c2d' },
+    'SPORT+': { accent: '#ed463a', bright: '#ff8a62', edge: '#602a30' },
+    'ECO PRO': { accent: '#46a5dc', bright: '#9bdcff', edge: '#254656' }
   };
-  const tOf = (sc, v) => { const n = sc.n, t = sc.t; if (!(v > n[0])) return t[0]; for (let i = 1; i < n.length; i++) if (v <= n[i]) return t[i - 1] + (t[i] - t[i - 1]) * (v - n[i - 1]) / (n[i] - n[i - 1]); return t[t.length - 1]; };
-  const mir = (pts, m) => pts.map(([x, y]) => [m ? 1920 - x : x, y]);
-  const poly = (c, pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); };
-  const cache = {};                 // the still parts: under the map once, over it for each band colour
-  const canvas = () => { const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 720; return cv; };
-  function under() {
-    if (cache.under) return cache.under;
-    const cv = canvas(), c = cv.getContext('2d');
-    c.fillStyle = '#000'; c.fillRect(0, 0, 1920, 720);
-    // the map in the middle: dark, a few streets, the route; faded out at its edges
-    const mp = document.createElement('canvas'); mp.width = 1920; mp.height = 720;
-    const m = mp.getContext('2d');
-    m.fillStyle = '#10131a'; m.fillRect(0, 0, 1920, 720);
-    m.strokeStyle = '#3a4458'; m.lineWidth = 3;
-    let seed = 7; const rnd = (a) => { seed = (seed * 16807) % 2147483647; return Math.round((seed / 2147483647 * 2 - 1) * a); };
-    for (let x = 380; x < 1560; x += 74) { m.beginPath(); m.moveTo(x + rnd(20), 0); m.lineTo(x + rnd(30), 720); m.stroke(); }
-    for (let y = 60; y < 720; y += 66) { m.beginPath(); m.moveTo(0, y + rnd(10)); m.lineTo(1920, y + rnd(14)); m.stroke(); }
-    m.strokeStyle = '#5676aa'; m.lineWidth = 14; m.beginPath(); m.moveTo(952, 0); m.lineTo(958, 720); m.stroke();
-    m.globalCompositeOperation = 'destination-in'; m.filter = 'blur(60px)'; m.fillStyle = '#fff';
-    poly(m, [[600, 150], [1320, 150], [1250, 590], [670, 590]]); m.fill();
-    c.drawImage(mp, 0, 0);
-    for (const mr of [false, true]) { c.save(); c.filter = 'blur(30px)'; c.fillStyle = 'rgba(40,44,52,.6)'; poly(c, mir(OUTER.slice(0, 6).concat([[640, 360]]), mr)); c.fill(); c.restore(); }
-    c.fillStyle = '#ff7828'; poly(c, [[960, 470], [940, 515], [960, 505], [980, 515]]); c.fill();      // (the car on its map)
-    return (cache.under = cv);
+  const cv = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
+  const mix = (a, b, t) => a + (b - a) * t;
+  // A broken-arch silhouette with a gently rounded shoulder, measured along its length.
+  // Bottom-to-top on the left; mirrored so the tachometer rises counterclockwise on the right.
+  const K = [[594, 603], [389, 592], [236, 544], [135, 432], [111, 337], [169, 214], [310, 135], [592, 83]];
+  const points = [], distances = []; let len = 0;
+  // Preserve the straight facets; soften each join with a short quadratic corner.
+  let previous=K[0]; points.push(previous);
+  const toward=(a,b,dist)=>{ const l=Math.hypot(b[0]-a[0],b[1]-a[1]); return [mix(a[0],b[0],dist/l),mix(a[1],b[1],dist/l)]; };
+  const segment=(a,b)=>{const n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/5));for(let i=1;i<=n;i++)points.push([mix(a[0],b[0],i/n),mix(a[1],b[1],i/n)]);};
+  for(let i=1;i<K.length-1;i++){
+    const a=K[i-1], b=K[i], d=K[i+1], radius=Math.min(35,Math.hypot(a[0]-b[0],a[1]-b[1])*.23,Math.hypot(d[0]-b[0],d[1]-b[1])*.23);
+    const entry=toward(b,a,radius), exit=toward(b,d,radius);
+    segment(previous,entry);
+    for(let s=1;s<=16;s++){const t=s/16,u=1-t;points.push([0,1].map(k=>u*u*entry[k]+2*u*t*b[k]+t*t*exit[k]));}
+    previous=exit;
   }
-  function over(band) {
-    if (cache[band]) return cache[band];
-    const cv = canvas(), c = cv.getContext('2d');
-    // each frame: the band (glowing), its white outer line, the scale's numerals
-    for (const mr of [false, true]) {
-      const bandPts = mir(OUTER.slice(0, 6), mr).concat(mir(INNER.slice(0, 6), mr).reverse());
-      c.save(); c.filter = 'blur(22px)'; c.fillStyle = band; poly(c, bandPts); c.fill(); c.restore();
-      c.save(); c.filter = 'blur(3px)'; c.fillStyle = band; poly(c, bandPts); c.fill(); c.restore();
-      c.save(); c.lineJoin = 'round'; c.strokeStyle = '#e8ecf2'; c.lineWidth = 5; poly(c, mir(OUTER, mr)); c.stroke();
-      c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 2; poly(c, mir(INNER.slice(0, 6).map(([x, y]) => [x + 4, y + 4]), mr)); c.stroke(); c.restore();
-      const sc = mr ? RPM : SPEED;
-      c.fillStyle = '#f0f2f6'; c.font = '700 34px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
-      sc.n.forEach((n, i) => { const [x, y] = at(NUMP, sc.t[i]); c.fillText(String(n), mr ? 1920 - x : x, y); });
+  segment(previous,K[K.length-1]);
+  points.forEach((p, i) => { if (i) len += Math.hypot(p[0]-points[i-1][0], p[1]-points[i-1][1]); distances.push(len); });
+  function pos(t, inset=0, right=false) {
+    const l = clamp(t, 0, 1)*len;
+    let i = 1; while (i < distances.length-1 && distances[i] < l) i++;
+    const a = points[i-1], b = points[i], z = (l-distances[i-1])/(distances[i]-distances[i-1] || 1);
+    const dx = b[0]-a[0], dy = b[1]-a[1], n = Math.hypot(dx,dy) || 1;
+    const x = mix(a[0], b[0], z)-dy/n*inset, y = mix(a[1],b[1],z)+dx/n*inset;
+    return [right ? W-x : x, y];
+  }
+  function rail(c, right, start, end, inset, color, width) {
+    if (end <= start) return;
+    const n = Math.max(2, Math.ceil((end-start)*200));
+    c.beginPath();
+    for (let i=0;i<=n;i++) { const p=pos(mix(start,end,i/n),inset,right); i ? c.lineTo(...p) : c.moveTo(...p); }
+    c.strokeStyle=color; c.lineWidth=width; c.lineCap='round'; c.lineJoin='round'; c.stroke();
+  }
+  function line(c, a, b, color, w) {
+    c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.strokeStyle=color; c.lineWidth=w; c.lineCap='round'; c.stroke();
+  }
+  function label(c, value, x, y, size, color='#e9edf1', weight=500, align='center') {
+    c.font=weight+' '+size+'px '+FONT; c.textAlign=align; c.textBaseline='middle'; c.fillStyle=color; c.fillText(String(value),x,y);
+  }
+  const cache = {};
+  function under(mapVisible) {
+    const key = mapVisible ? 'underLive' : 'under';
+    if (cache[key]) return cache[key];
+    const out=cv(), c=out.getContext('2d'), map=cv(), m=map.getContext('2d');
+    c.fillStyle='#07090c'; c.fillRect(0,0,W,H);
+    if(mapVisible) return (cache[key]=out);  // the app/map slot owns the middle; no duplicate route behind it
+    // An illustrative navigation backdrop when no live navigation image is provided.
+    // Use asymmetric blocks and curved streets rather than a bright rectangular grid.
+    m.fillStyle='#151b20'; m.fillRect(0,0,W,H);
+    let seed=31; const jitter=(n)=>{ seed=seed*16807%2147483647; return (seed/2147483647-.5)*2*n; };
+    function street(pts, color, width) {
+      m.beginPath(); pts.forEach((p,i)=>i?m.lineTo(...p):m.moveTo(...p)); m.lineCap='round'; m.lineJoin='round'; m.strokeStyle=color; m.lineWidth=width; m.stroke();
     }
-    c.fillStyle = '#d2d6dc'; c.fillRect(250, 379, 310, 3); c.fillRect(1360, 379, 310, 3);
-    return (cache[band] = cv);
+    for(let y=-75;y<900;y+=62) {
+      const pts=[]; for(let x=250;x<1740;x+=112) pts.push([x, y+.20*(x-960)+jitter(18)]);
+      street(pts,'#2a3339',5); street(pts,'#41494a',1.5);
+    }
+    for(let x=240;x<1800;x+=93) {
+      const pts=[]; for(let y=-140;y<860;y+=116) pts.push([x-.25*y+jitter(15),y]);
+      street(pts,'#293237',5); street(pts,'#3f4748',1.2);
+    }
+    street([[605,720],[709,590],[840,520],[944,382],[1036,244],[1103,80],[1230,-50]],'#545b53',10);
+    street([[605,720],[709,590],[840,520],[944,382],[1036,244],[1103,80],[1230,-50]],'#6b7468',2.2);
+    street([[960,625],[960,492],[944,382],[1036,244],[1103,80]],'#487988',7);
+    m.globalCompositeOperation='destination-in';
+    const fade=m.createRadialGradient(960,350,80,960,350,425); fade.addColorStop(0,'#fff'); fade.addColorStop(.67,'#ffffffd5'); fade.addColorStop(1,'#ffffff00');
+    m.fillStyle=fade; m.fillRect(0,0,W,H); c.drawImage(map,0,0);
+    // Neutral glass shading (no added blur on live data).
+    const g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,'#00000020'); g.addColorStop(.3,'#00000000'); g.addColorStop(1,'#00000035');
+    c.fillStyle=g; c.fillRect(0,0,W,H);
+    c.fillStyle='#a9d3df'; c.beginPath(); c.moveTo(960,459); c.lineTo(945,489); c.lineTo(960,482); c.lineTo(975,489); c.closePath(); c.fill();
+    return (cache[key]=out);
   }
-  let drawnUnder = false;
-  function draw(v, x) {
-    if (!drawnUnder) { $('#mock').getContext('2d').drawImage(under(), 0, 0); drawnUnder = true; }
-    const c = $('#mockTop').getContext('2d'), mode = String(v.driveMode || 'COMFORT');
-    c.clearRect(0, 0, 1920, 720);
-    c.drawImage(over(BAND[mode] || BAND.COMFORT), 0, 0);
-    // the marks at the speed and the rpm: a white bar across each band
-    const mark = (sc, val, mr) => {
-      const t = tOf(sc, val), [ox, oy] = at(OUTER, t), [ix, iy] = at(INNER, t), dx = ix - ox, dy = iy - oy;
-      const f = (x) => (mr ? 1920 - x : x);
-      c.save(); c.strokeStyle = '#fff'; c.lineWidth = 7; c.lineCap = 'round'; c.shadowColor = '#fff'; c.shadowBlur = 14;
-      c.beginPath(); c.moveTo(f(ox - dx * 0.3), oy - dy * 0.3); c.lineTo(f(ix + dx * 0.9), iy + dy * 0.9); c.stroke(); c.restore();
-    };
-    mark(SPEED, Number(v.speed) || 0, false); mark(RPM, (Number(v.rpm) || 0) / 1000, true);
-    // the readings: speed left; the drive mode and the gear right
-    c.textBaseline = 'alphabetic';
-    c.fillStyle = '#fff'; c.font = '700 84px ' + FONT; c.textAlign = 'right'; c.fillText(String(Math.round(Number(v.speed) || 0)), 430, 360);
-    c.fillStyle = '#c8ccd2'; c.font = '28px ' + FONT; c.textAlign = 'left'; c.fillText('km/h', 442, 360);
-    const st = String(v.stage || 'P');
-    c.fillStyle = '#fff'; c.font = '700 84px ' + FONT; c.textAlign = 'left'; c.fillText(st === 'M' || st === 'S' ? st + (v.gear || '') : st, 1490, 360);
-    c.fillStyle = '#dce0e6'; c.font = '700 28px ' + FONT; c.textAlign = 'right'; c.fillText(mode === 'SPORT+' ? 'SPORT+' : mode, 1470, 360);
-    // the speed limit's sign, at the end of the speed scale's bottom line (as the stock cluster has it)
-    const lim = x && Number(x.limit);
-    if (lim) {
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(530, 628, 26, 0, 7); c.fill();
-      c.strokeStyle = '#d8191b'; c.lineWidth = 6; c.beginPath(); c.arc(530, 628, 22.5, 0, 7); c.stroke();
-      c.fillStyle = '#111'; c.font = '700 ' + (lim >= 100 ? 19 : 23) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(lim), 530, 629); c.textBaseline = 'alphabetic';
+  function dialBase(mode, kind) {
+    const key=mode+'|'+kind;
+    if(cache[key]) return cache[key];
+    const canvas=cv(), c=canvas.getContext('2d'), p=palette[mode] || palette.COMFORT;
+    for(const right of [false,true]) {
+      const rpmMax=kind==='diesel'?6:8, max=right?rpmMax:260, step=right?.2:10;
+      // Thin etched frame, depth rail and precise index marks.
+      rail(c,right,0,1,-2,'#242930',17);
+      rail(c,right,0,1,-7,'#59606a',2);
+      rail(c,right,0,1,2,p.edge,9);
+      rail(c,right,0,1,12,'#343b42',2);
+      if(right) rail(c,true,kind==='diesel'?4.6/6:6.4/8,1,2,'#ad3e3e',8);
+      const units=Math.round(max/step);
+      for(let i=0;i<=units;i++){
+        const val=i*step, t=i/units, major=right?i%5===0:i%2===0;
+        const hi=right && val>=(kind==='diesel'?4.6:6.4);
+        const tick=hi?'#e87369':major?'#e3e5e6':'#889198';
+        line(c,pos(t,16,right),pos(t,major?36:27,right),tick,major?3.1:1.6);
+        if(major) {
+          const point=pos(t,62,right);
+          label(c,Math.round(val),point[0],point[1],right?35:30,hi?'#ecaaa0':'#e3e7ea',600);
+        }
+      }
+    }
+    // Separate datum for the readouts; does not cross the map slot.
+    for(const right of [false,true]){
+      const x=right?1363:276, width=281;
+      const grad=c.createLinearGradient(x,0,x+width,0); grad.addColorStop(0,'#73808c00'); grad.addColorStop(.22,'#53606c'); grad.addColorStop(.78,'#53606c'); grad.addColorStop(1,'#73808c00');
+      line(c,[x,418],[x+width,418],grad,1.5);
+    }
+    return (cache[key]=canvas);
+  }
+  function bar(c,x,y,w,value,caption,high=false) {
+    const p=clamp(value,0,100)/100;
+    label(c,caption,x,y-19,21,'#a9b3ba',500,'left');
+    const sections=12;
+    for(let i=0;i<sections;i++){
+      c.fillStyle='#273037'; c.fillRect(x+i*w/sections,y,w/sections-3,6);
+      if(p>i/sections){c.fillStyle=high?'#e9745d':'#b6c4ca'; c.fillRect(x+i*w/sections,y,Math.min(w/sections-3,(p-i/sections)*w),6);}
+    }
+  }
+  let lastMapVisible=null;
+  function draw(v, x, kind='petrol') {
+    const mapVisible=mapOn(x || {});
+    if(lastMapVisible!==mapVisible){ $('#mock').getContext('2d').drawImage(under(mapVisible),0,0); lastMapVisible=mapVisible; }
+    const mode=palette[v.driveMode]?v.driveMode:'COMFORT', p=palette[mode], c=$('#mockTop').getContext('2d'), rpmMax=kind==='diesel'?6:8;
+    c.clearRect(0,0,W,H); c.drawImage(dialBase(mode,kind),0,0);
+    const speed=clamp(v.speed,0,260), rpm=clamp(v.rpm,0,rpmMax*1000);
+    for(const [right,t] of [[false,speed/260],[true,rpm/(rpmMax*1000)]]){
+      rail(c,right,0,t,2,p.accent,8);
+      rail(c,right,0,t,-2,p.bright,2);
+      line(c,pos(t,-10,right),pos(t,38,right),'#f8f7f2',5);
+    }
+    label(c,Math.round(Number(v.speed)||0),416,340,112,'#f4f5f6',600);
+    label(c,'km/h',416,398,27,'#bfc8cc',500);
+    const stage=String(v.stage||'P'), gear=(stage==='M'||stage==='S')?stage+(v.gear||''):stage;
+    label(c,gear,1504,340,106,'#f4f5f6',600);
+    label(c,mode,1504,397,27,p.bright,600);
+    label(c,'1/min × 1000',1504,254,24,'#a8b2b9',500);
+    if(Number.isFinite(Number(v.fuelPct))) bar(c,317,477,198,v.fuelPct,'FUEL',Number(v.fuelPct)<12);
+    if(Number.isFinite(Number(v.coolant))) bar(c,1405,477,198,(Number(v.coolant)-20)/110*100,Math.round(v.coolant)+' °C',Number(v.coolant)>115);
+    const limit=Number(x&&x.limit);
+    if(limit>0){
+      c.fillStyle='#f7f7f5'; c.beginPath(); c.arc(585,472,31,0,Math.PI*2); c.fill();
+      c.strokeStyle='#d43c39'; c.lineWidth=6; c.beginPath(); c.arc(585,474,26,0,Math.PI*2); c.stroke();
+      label(c,limit,585,474,limit>=100?21:26,'#131619',700);
     }
   }
   return { draw };
 })();
-function drawMock() { Mock.draw(Car.v || {}, Car.extra || {}); }
+function drawMock() { Mock.draw(Car.v || {}, Car.extra || {}, Car.kind); }
 drawMock();
 let stripLast = 0;
 function strip() {
@@ -917,7 +982,7 @@ function strip() {
   stripLast = now;
   const d = Car.v, x = Car.extra || {};
   if (d.speed === undefined) return;
-  if ($('#mock').style.display !== 'none') Mock.draw(d, x);
+  if ($('#mock').style.display !== 'none') Mock.draw(d, x, Car.kind);
   const n = new Date(), hh = n.getHours(), mm = String(n.getMinutes()).padStart(2, '0');
   $('#sRange').querySelector('b').textContent = String(Math.round(d.frange));
   $('#sTime').textContent = hh + ':' + mm;
@@ -940,7 +1005,7 @@ function mapLoop(now) {
   mapDrawn = now;
   const m = $('#map'), kind = m.style.display !== 'none' && m.style.visibility !== 'hidden' ? MAPKIND[mapEff()] : null;
   const r = m.getBoundingClientRect(), cr = $('#cluster').getBoundingClientRect();
-  MapView.draw(kind && r.width > 0 ? kind : null, r.width * 1920 / (cr.width || 1), r.height * 720 / (cr.height || 1));
+  MapView.draw(kind && r.width > 0 ? kind : null, r.width * 1920 / (cr.width || 1), r.height * 720 / (cr.height || 1), m.classList.contains('stock'));
 }
 /** the strip's readings into a 1920 x 720 picture (the cluster's PNG), where the page shows them */
 function stripTo(g) {
