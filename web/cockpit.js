@@ -167,6 +167,9 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
     if (((x.adas && x.adas.stw) || 'off') !== 'off') wheelOut.textContent += ' · 반자율 켬';
     const ind = x.indicator || 'off';
     indL.classList.toggle('on', ind === 'left' || ind === 'both'); indR.classList.toggle('on', ind === 'right' || ind === 'both');
+    // (1.31.0) on the car's beat (lit 335 ms of 638), in step with the lamp: the blink's place from when the stalk went
+    const beat = '-' + (((Date.now() - (car.indAt || 0)) % 638 + 638) % 638) + 'ms';
+    indL.style.animationDelay = beat; indR.style.animationDelay = beat;
     const p = K.hand.pedal !== null ? K.hand.pedal : clamp(Number(v.pedal) || 0, 0, 100);
     // (braking: the hand's, or the drive's: slowing down with the accelerator up)
     const b = K.hand.brake !== null ? K.hand.brake : car.mode === 'auto' ? (car.phase === 'brake' ? 0.7 : 0) : clamp(-(Number(v.gLong) || 0) / 0.9, 0, 1) * (p < 1 ? 1 : 0);

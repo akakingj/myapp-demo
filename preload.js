@@ -92,6 +92,23 @@ process.on('message', (m) => {
     try { if (Date.now() - slowAt >= 1000) { slowAt = Date.now(); slowSignals(feed, VEH); } } catch (e) { /* an app without them */ }
     try { adasSignals(feed, VEH.adas); } catch (e) { /* an app without them */ }
 });
+/* ---------------- (1.31.0) the turn signal lamp, flash by flash ----------------
+   As the car's CDS2 statusIndicate: the lamp lit 335 ms, dark 303 (the cluster arrow's beat measured on the owner's car,
+   Redline's hud-signals.js / AK HUD Info's indicators.js), from the moment the stalk went (the server's indAt), so the
+   apps' arrows follow the lamp as on the car, and the page's arrows (web/lights.js) blink on the same beat. */
+const LAMP_ON = 335, LAMP_PERIOD = 638;
+const LAMP = { left: 'BLINKER_LINKS_EIN', right: 'BLINKER_RECHTS_EIN', both: 'BEIDE_BLINKER_EIN' };
+let lampSent = null, lampAt = 0;
+setInterval(() => {
+    const feed = VEH && fresh() ? huFeed() : null;
+    if (!feed) return;
+    const ind = LAMP[VEH.indicator], now = Date.now();
+    const lit = !!ind && ((now - (VEH.indAt || 0)) % LAMP_PERIOD + LAMP_PERIOD) % LAMP_PERIOD < LAMP_ON;
+    const v = lit ? ind : 'BLINKER_AUS';
+    if (v === lampSent && now - lampAt < 1000) return;
+    lampSent = v; lampAt = now;
+    try { feed('de.bmw.infotainment.vehicle.CDS2', 'statusIndicate', { statusIndicateDirection: v }); } catch (e) { /* an app without it */ }
+}, 15).unref();
 /* ---------------- (1.16.0) the front camera: the road users, the light ahead, the car ahead (demo/adas.js's world) ----------------
    As AK Cluster Layouts' adas_feed.js reads them (the owner's drives of Nov 29 2026): ObjectRecognition's
    objectRecognitionInfo[] and ObjectPosition's objectPositionInfo[] in the same order (paired by place), positionX m
@@ -429,11 +446,12 @@ function snapshot() {
 }
 setInterval(snapshot, 33).unref();
 
-/* ---------------- AK Cluster ID8's engine unit ---------------- */
-// (its readings the bus does not carry are asked of the engine unit, UDS 22, through the kit's read-only link:
-// src/car/engine.js. Here the panel answers the first identifier of each, as the car's DME would; every other
-// one, and anything but a read, is refused. Only in AK Cluster ID8's process: other apps keep their own demo.)
-const ID8 = process.argv.some((a) => /akakingj_cluster_id8/.test(a));
+/* ---------------- the engine unit (AK Cluster ID8, Redline, AK HUD Info) ---------------- */
+// (their readings the bus does not carry are asked of the engine unit, UDS 22, through the kit's read-only link:
+// ID8's src/car/engine.js, Redline's and HUD Info's knock.js / dme_values.js. Here the panel answers the first
+// identifier of each, as the car's DME would; every other one, and anything but a read, is refused. Only in those
+// apps' processes: the others keep their own demo. 1.30.0: Redline and HUD Info too, for the knock test.)
+const ID8 = process.argv.some((a) => /akakingj_cluster_id8|akakingj_cluster_info|[\\/]redline([\\/]|$)/.test(a));
 const AMB_HPA = 1013;
 function dmeReply(did) {
     const v = fresh() ? VEH : {}, on = (typeof v.rpm === 'number' ? v.rpm : 800) > 400;
@@ -443,6 +461,9 @@ function dmeReply(did) {
         case 0x5853: return bytes(2, (on ? 14.2 : 12.4) * 1000);                                              // battery, mV
         case 0x4436: return bytes(2, AMB_HPA + (on ? 1500 + Math.min(3000, (v.rpm || 0) * 0.6) : 0));        // oil, hPa absolute
         case 0x4201: return bytes(2, AMB_HPA / 0.0390625);                                                    // ambient, hPa
+        // (1.31.0) knock: the knock control's ignition retard (s8 x 0.375 degrees) and knock detected (0 / 1): the panel's test
+        case 0x554C: { const r = on && v.knock ? Number(v.knock.retard) || 0 : 0; const n = Math.round(r / 0.375); return [n < 0 ? n + 256 : n]; }
+        case 0x4A36: return [on && v.knock && v.knock.flag ? 1 : 0];
         default: return null;
     }
 }

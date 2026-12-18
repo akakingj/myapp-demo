@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.30.2';
+const DEMO_VERSION = '1.31.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -747,6 +747,21 @@ function onPage(ws, m) {
     case 'restart': if (appId) build(); break;
     case 'order': setOrder(m.ids); break;
     // the car (demo/preload.js gives it to every app): the automatic drive or the panel's values
+    // (1.31.0) the engine's tests: a knock (the engine unit's knock retard and flag, demo/preload.js answers them as the
+    // DME does), the rev limiter (a full-throttle pull to the cut in a held gear, twice, then the upshift)
+    case 'knock': Veh.knockAt = Date.now(); appLog('info', 'demo: knock (2 s)'); toPages(vehMsg()); break;
+    case 'limiter': {
+        const K = KINDS[kindNow()];
+        Veh.mode = 'auto';
+        const d = Veh.v, room = K.limiter - 1800;
+        let g = Math.max(2, d.gear | 0);
+        while (g > 2 && d.speed / KMH_PER_1000[g] * 1000 < 2500) g--;          // (low enough to pull)
+        while (g < 8 && d.speed / KMH_PER_1000[g] * 1000 > room) g++;          // (and with room to climb)
+        Object.assign(d, { stage: 'D', gear: g });
+        d.rpm = Math.max(K.idle || 1500, d.speed / KMH_PER_1000[g] * 1000);
+        Veh.auto = { phase: 'limit', t: 0, hit: 0, hold: 0 };
+        appLog('info', 'demo: rev limiter (' + K.limiter + ' rpm, gear ' + g + ')'); toPages(vehMsg()); break;
+    }
     case 'vehmode': Veh.mode = m.mode === 'manual' ? 'manual' : 'auto'; if (Veh.mode === 'auto') Veh.auto = { phase: 'idle', t: 0 }; toPages(vehMsg()); break;
     case 'vehset':
         if (m.v && typeof m.v === 'object') {
@@ -825,6 +840,7 @@ function onPage(ws, m) {
         if (Object.prototype.hasOwnProperty.call(EXTRA0, m.k) && typeof m.v === typeof EXTRA0[m.k]) {
             if (m.k === 'indicator' && ['off', 'left', 'right', 'both'].indexOf(m.v) < 0) break;
             if (m.k === 'vtype') break;
+            if (m.k === 'indicator' && m.v !== Veh.extra.indicator) Veh.indAt = Date.now();
             Veh.extra[m.k] = m.v;
             if (m.k === 'assist' && m.v > 0) Veh.extra.assistResume = m.v;
             if (m.k === 'assistGap') Veh.extra.assistGapControl = true;
@@ -1025,10 +1041,10 @@ const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vt
  * buttons set the Car profile's Engine, so the two agree. Each kind drives as such a car: its idle, shift point and
  * gearing, boost, torque; a plug-in hybrid electric at first and slowing down (the engine stopped), its battery. */
 const KINDS = {
-    petrol: { name: '가솔린', idle: 750, shift: 6200, cruise: 2600, boost: 1.15, boostIdle: -0.6, torque: 350, rate: 2600, hpfp: [60, 250], timing: [10, 6, 24], top: 150, typeEngine: 'BENZIN_DIREKTEINSPRITZUNG' },
-    diesel: { name: '디젤', idle: 800, shift: 4300, cruise: 1800, boost: 2.1, boostIdle: 0.02, torque: 400, rate: 1500, hpfp: [300, 1900], timing: [0, 0, 0], top: 150, typeEngine: 'DIESEL_DIREKTEINSPRITZUNG' },
-    m: { name: 'M', idle: 850, shift: 7000, cruise: 2800, boost: 1.7, boostIdle: -0.6, torque: 650, rate: 3800, hpfp: [60, 350], timing: [10, 4, 26], top: 200, typeEngine: 'BENZIN_DIREKTEINSPRITZUNG' },
-    phev: { name: '하이브리드', idle: 0, shift: 5800, cruise: 2300, boost: 1.0, boostIdle: 0, torque: 300, rate: 2400, hpfp: [60, 220], timing: [10, 6, 24], top: 150, typeEngine: 'HYBRIDMOTOR', ev: true },
+    petrol: { name: '가솔린', limiter: 7000, idle: 750, shift: 6200, cruise: 2600, boost: 1.15, boostIdle: -0.6, torque: 350, rate: 2600, hpfp: [60, 250], timing: [10, 6, 24], top: 150, typeEngine: 'BENZIN_DIREKTEINSPRITZUNG' },
+    diesel: { name: '디젤', limiter: 5000, idle: 800, shift: 4300, cruise: 1800, boost: 2.1, boostIdle: 0.02, torque: 400, rate: 1500, hpfp: [300, 1900], timing: [0, 0, 0], top: 150, typeEngine: 'DIESEL_DIREKTEINSPRITZUNG' },
+    m: { name: 'M', limiter: 7200, idle: 850, shift: 7000, cruise: 2800, boost: 1.7, boostIdle: -0.6, torque: 650, rate: 3800, hpfp: [60, 350], timing: [10, 4, 26], top: 200, typeEngine: 'BENZIN_DIREKTEINSPRITZUNG' },
+    phev: { name: '하이브리드', limiter: 6500, idle: 0, shift: 5800, cruise: 2300, boost: 1.0, boostIdle: 0, torque: 300, rate: 2400, hpfp: [60, 220], timing: [10, 6, 24], top: 150, typeEngine: 'HYBRIDMOTOR', ev: true },
 };
 const PROFILE_FILE = () => path.join(SHM, 'car-profile.json');
 let profileEngine = null, profileAt = 0;
@@ -1221,7 +1237,29 @@ function stepAuto(dt) {
     // a plug-in hybrid: electric to 60 km/h when pulling away, and below 45 slowing down; its engine stopped then
     const ev = K.ev && (a.phase === 'idle' || (a.phase === 'accel' && d.speed < 60 && !a.engine) || (a.phase === 'brake' && d.speed < 45));
     if (K.ev && a.phase === 'accel' && d.speed >= 60) a.engine = true;
-    if (a.phase === 'idle') {
+    if (a.phase === 'limit') {
+        // (1.31.0) the rev limiter: full throttle in a held gear up to the cut, the fuel cut bouncing the revs under it
+        // (6 a second, 150 rpm: a plateau Redline's limiter.js learns), lifting once between the two hits, then the upshift
+        const L = K.limiter, g = Math.max(1, d.gear);
+        d.pedal = near(d.pedal, a.lift ? 0 : 100, 600); d.throttle = near(d.throttle, a.lift ? 2 : 100, 500);
+        d.boostActual = near(d.boostActual, a.lift ? K.boostIdle : K.boost, 4); d.torque = near(d.torque, a.lift ? 0 : K.torque, 1500);
+        if (a.lift) {
+            a.lift -= dt; d.rpm = Math.max(L - 900, d.rpm - 2500 * dt);
+            if (a.lift <= 0) a.lift = 0;
+        } else if (d.rpm < L - 20 && !a.hold) {
+            d.rpm = Math.min(L, d.rpm + Math.max(900, K.rate / Math.max(1, g * 0.55)) * dt);
+        } else {
+            a.hold += dt;
+            d.rpm = L - 150 * ((a.hold * 6) % 1);                        // (cut, recover, cut ...)
+            d.torque = ((a.hold * 6) % 1) < 0.5 ? K.torque * 0.2 : K.torque;
+            if (a.hold > 1.6) {
+                a.hold = 0; a.hit++;
+                if (a.hit < 2) a.lift = 0.5;                                // (off the throttle a moment, then again)
+                else { if (d.gear < 8) d.gear++; d.rpm = input(); Veh.auto = { phase: 'accel', t: 0 }; }
+            }
+        }
+        if (Veh.auto.phase === 'limit') d.speed = d.rpm / 1000 * KMH_PER_1000[g];
+    } else if (a.phase === 'idle') {
         Object.assign(d, { stage: 'P', gear: 0, speed: 0 }); d.rpm = near(d.rpm, K.idle, 3000); d.boostActual = near(d.boostActual, K.boostIdle, 2); d.torque = near(d.torque, K.ev ? 0 : 20, 300); d.pedal = 0; d.throttle = K.ev ? 0 : 3;
         if (a.t > 2) { Veh.auto = { phase: 'accel', t: 0 }; d.stage = 'D'; d.gear = 1; }
     } else if (a.phase === 'accel') {
@@ -1253,7 +1291,7 @@ function stepAuto(dt) {
         if (d.speed <= 0) Veh.auto = { phase: 'idle', t: 0 };
     }
     d.gLong = Math.max(-1.2, Math.min(1.2, ((d.speed - prev) / 3.6 / Math.max(dt, 0.001)) / 9.81));
-    const hard = Veh.auto.phase === 'accel' && !ev;
+    const hard = (Veh.auto.phase === 'accel' || Veh.auto.phase === 'limit') && !ev;
     d.oil = near(d.oil, hard ? (kind === 'm' ? 112 : 108) : 98, 0.6); d.coolant = near(d.coolant, hard ? 96 : 90, 0.4);
     d.iat = near(d.iat, hard ? 42 : 30, 1.5); d.tyreT = near(d.tyreT, hard ? 45 : 35, 0.5);
     // the drive battery (a plug-in hybrid's): out while driving electric or helping, in while slowing down; its range
@@ -1274,6 +1312,8 @@ function vehOut() {
         limit: Veh.extra.limit | 0, assist: Veh.extra.assist | 0,
         assistGap: Veh.extra.assistGap,
         odo: Veh.extra.odo, trip: Veh.extra.trip, tripMin: Veh.extra.tripMin,
+        // (1.31.0) the knock test (the engine unit's knock retard, degrees, and its flag) and the turn signal's beat start
+        knock: knockNow(), indAt: Veh.indAt || 0,
         // (AUTO H on the console: on, and holding the car while it stands - demo/preload.js sends it as the car's StandStillFunction)
         autoHold: (Veh.extra.tt || {}).autoH ? (v.speed < 1 ? 2 : 1) : 0,
         // (1.16.0) what the front camera sees now (demo/adas.js): demo/preload.js sends it as the camera's events
@@ -1285,7 +1325,12 @@ function vehOut() {
     if (kind === 'diesel') delete o.timing;
     return o;
 }
-const vehMsg = () => ({ t: 'veh', nav: Nav.info(), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
+/** (1.31.0) the knock test: 3 degrees retarded and the flag for a second, 1.5 the next, then none */
+function knockNow() {
+    const t = Date.now() - (Veh.knockAt || 0);
+    return t < 1000 ? { retard: 3, flag: 1 } : t < 2000 ? { retard: 1.5, flag: 0 } : { retard: 0, flag: 0 };
+}
+const vehMsg = () => ({ t: 'veh', nav: Nav.info(), indAt: Veh.indAt || 0, knock: knockNow(), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
     road: Object.assign({ drive: Drive.info(), route: Route.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps

@@ -431,7 +431,7 @@ async function pickChairPlay() {
 }
 const INDS = [['off', '끔'], ['left', '◀ 왼쪽'], ['right', '오른쪽 ▶'], ['both', '⚠ 비상등']];
 const NIGHTS = [[false, '낮'], [true, '밤']];
-const PHASE_KO = { idle: '정차', accel: '가속', cruise: '순항', brake: '감속' };
+const PHASE_KO = { idle: '정차', accel: '가속', cruise: '순항', brake: '감속', limit: '리미터' };
 const Car = { mode: 'auto', v: {}, extra: {}, els: {}, sendT: null, sentAt: 0 };
 function seg(box, items, onPick) {
   box.replaceChildren(...items.map(([v, t]) => el('button', { textContent: t, 'data-v': String(v), on: { click: () => onPick(v) } })));
@@ -461,6 +461,9 @@ function buildCar() {
   $('#mapView').onclick = () => send({ t: 'mapView' });
   mapPicture();
   seg($('#indSeg'), INDS, (v) => send({ t: 'extra', k: 'indicator', v }));
+  // (1.31.0) the engine's tests
+  $('#knockBtn').onclick = () => send({ t: 'knock' });
+  $('#limiterBtn').onclick = () => send({ t: 'limiter' });
   $('#hazardDash').onclick = () => send({ t: 'extra', k: 'indicator', v: Car.extra.indicator === 'both' ? 'off' : 'both' });
   seg($('#nightSeg'), NIGHTS, (v) => send({ t: 'extra', k: 'night', v }));
   // (1.29.0) the odometer and the trip: each sent as it is changed (an empty trip: no value)
@@ -507,6 +510,7 @@ Car.update = (m) => {
   // (a value being dragged here stays as the hand has it)
   Object.keys(m.v).forEach((k) => { if (!Car.els[k] || document.activeElement !== Car.els[k].r) Car.v[k] = m.v[k]; });
   Car.phase = m.phase; Car.kind = m.kind || 'petrol'; Car.kindFrom = m.kindFrom;
+  Car.indAt = m.indAt || 0; Car.knock = m.knock || null;      // (1.30.0: the turn signal's beat start, the knock test)
   syncCar();
   if (Adas) Adas.update(Car.extra, m.adas);
   if (Road) Road.update(Car.extra, m.road, Car.v && Car.v.speed);
@@ -524,6 +528,10 @@ function syncCar() {
     if (typeof x.odo === 'number') set('#odoIn', Math.floor(x.odo));
     if (typeof x.trip === 'number') set('#tripIn', x.trip < 0 ? '' : x.trip.toFixed(1));
     if (typeof x.tripMin === 'number') { set('#tripH', Math.floor(x.tripMin / 60)); set('#tripM', x.tripMin % 60); }
+  }
+  {
+    const k = Car.knock && Car.knock.retard ? '노킹: 점화 지각 ' + Car.knock.retard + '°' + (Car.knock.flag ? ' · 감지' : '') : '';
+    $('#engTest').textContent = k || (Car.mode === 'auto' && Car.phase === 'limit' ? '리미터: ' + Math.round(Number(Car.v.rpm) || 0) + ' rpm · ' + (Car.v.gear | 0) + '단' : '');
   }
   segSync($('#kindSeg'), Car.kind || 'petrol');
   segSync($('#hudSizeSeg'), Car.extra.hudSize || 'full'); segSync($('#limitSeg'), Car.extra.limit === undefined ? 60 : Car.extra.limit); segSync($('#guideSeg'), Car.extra.guiding === true); segSync($('#assistSeg'), (Number(Car.extra.assist) || 0) > 0);

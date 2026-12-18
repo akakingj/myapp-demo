@@ -157,6 +157,9 @@
       <label>트립 <input type="number" id="tripIn" min="0" max="1999999" step="0.1" placeholder="값 없음"> km</label></div>
     <div class="row distRow"><label>트립 시간 <input type="number" id="tripH" min="0" max="999" step="1"> 시간 <input type="number" id="tripM" min="0" max="59" step="1"> 분</label></div>
     <div class="row"><button id="tripZero" title="트립 거리와 시간을 0으로">트립 0으로</button><button id="tripWrap" title="65,535 km를 곧 넘기는 트립 (차처럼 16비트: 넘으면 0부터)">트립 65,530 km</button><button id="tripNone" title="출고 후처럼 차가 트립 값을 보내지 않음 (0xFFFF)">트립 값 없음</button></div>
+    <!-- (1.31.0) the engine's tests: what Redline and AK HUD Info warn of (the turn signal lamp blinks on the car's beat by itself) -->
+    <div class="lbl">엔진 시험 <span class="dim" style="font-size:11px">Redline · AK HUD Info의 노킹 경고와 리미터 표시 확인</span></div>
+    <div class="row"><button id="knockBtn" title="엔진 ECU가 노킹 보정(점화 지각 3°)과 노킹 감지를 1초, 1.5°를 1초 알립니다 (UDS 554C · 4A36)">노킹 2초</button><button id="limiterBtn" title="기어를 잡고 풀가속으로 레브 리미터에 두 번 닿은 뒤 변속합니다 (자동 주행으로 바뀜)">리미터 치기</button><span id="engTest" class="dim" style="font-size:11px"></span></div>
     <details class="adv" id="advVeh"><summary>차량 값 직접 보기 · 조절 <span class="dim">속도 · rpm · 엔진 · 온도 · 연료</span></summary>
     <div id="sliders"></div>
     </details>

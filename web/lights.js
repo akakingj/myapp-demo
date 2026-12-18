@@ -89,6 +89,9 @@ export function makeLights({ $, el, send, car }) {
   $('#ttAll').onclick = () => send({ t: 'tt', all: true });
   $('#ttNone').onclick = () => send({ t: 'tt', all: false });
 
+  /** (1.31.0) the turn signal lamp's beat, as the car's (lit 335 ms, dark 303) from when the stalk went: the same one the
+   *  apps get (demo/preload.js, CDS2 statusIndicate) */
+  const lampOn = () => ((Date.now() - (car.indAt || 0)) % 638 + 638) % 638 < 335;
   /** on: switched on in the panel, or what the car says (the indicators blink) */
   function state(k, blinkOn) {
     const x = car.extra || {}, v = car.v || {}, tt = x.tt || NO_LINK, ind = x.indicator || 'off';
@@ -99,7 +102,7 @@ export function makeLights({ $, el, send, car }) {
   }
   let last = '';
   function frame() {
-    const blinkOn = Math.floor(performance.now() / 400) % 2 === 0;
+    const blinkOn = lampOn();
     const keys = Array.from(new Set(LIGHTS.map((L) => L.k)));
     const on = keys.map((k) => (state(k, blinkOn) ? 1 : 0)).join(''), key = on + JSON.stringify((car.extra || {}).tt || NO_LINK);
     if (key === last) return;
@@ -113,6 +116,6 @@ export function makeLights({ $, el, send, car }) {
     });
   }
   /** the turn signals by the camera: { l, r } lit now (blinking) */
-  const turn = () => { const b = Math.floor(performance.now() / 400) % 2 === 0; return { l: state('turnL', b), r: state('turnR', b) }; };
+  const turn = () => { const b = lampOn(); return { l: state('turnL', b), r: state('turnR', b) }; };
   return { frame, turn };
 }

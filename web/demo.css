@@ -249,8 +249,9 @@ details.sub[open] > summary { color: var(--text); }
 .ck-accel, .ck-brake { cursor: ns-resize; }
 .ck-ind { position: absolute; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 13px; color: #5d4a22; background: #16191d; border: 1px solid var(--line); cursor: pointer; z-index: 1; }
 .ck-ind.l { left: 8px; } .ck-ind.r { right: 8px; }
-.ck-ind.on { color: #ffb02e; border-color: #8a6a24; animation: ck-blink .75s steps(1) infinite; }
-@keyframes ck-blink { 50% { color: #5d4a22; border-color: var(--line); } }
+.ck-ind.on { color: #ffb02e; border-color: #8a6a24; animation: ck-blink .638s linear infinite; }
+/* (1.31.0) the car's beat: lit 335 ms, dark 303 */
+@keyframes ck-blink { 0%, 52.4% { color: #ffb02e; border-color: #8a6a24; } 52.5%, 100% { color: #5d4a22; border-color: var(--line); } }
 .ck-knob { transition: transform .08s ease-out; cursor: pointer; }
 .ck-knob .ck-pad { transition: filter .08s; }
 .ck-knob.pressed .ck-pad { filter: brightness(2.2); }
