@@ -428,6 +428,14 @@ body.real #stage, body.real #cluster, body.real #hud2d, body.real #hudMock { ima
 /* G20 pre-LCI photo-based cabin: real screen contents stay live, independent and unfiltered. */
 .g20-cabin-photo { filter:brightness(.94) saturate(.88); transition: filter .4s ease; }
 .g20-night-ambient, .g20-headlamp { opacity:0; transition:opacity .4s ease; }
+/* (1.32.0) the ambient light: each module its own colour (demo.js); by day only while Ambient config drives it, dimmer */
+.g20-night-ambient .amb { transition: color .2s linear, stroke .2s linear, opacity .2s linear; }
+.g20-night-ambient .amb.foot { color: #ffad72; }
+body.real:not(.scene-night) .g20-night-ambient.ours { opacity:.5; }
+.ambLights { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 2px; }
+.ambLights i { width:16px; height:10px; border-radius:3px; border:1px solid #0006; display:inline-block; }
+.ambLights i.ours { border-color:#fff; }
+#ambSlotSeg button .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:-1px; border:1px solid #0005; }
 body.real.scene-night .g20-cabin-photo { filter:brightness(.30) saturate(.70) hue-rotate(4deg); }
 body.real.scene-night .g20-night-ambient, body.real.scene-night .g20-headlamp { opacity:1; }
 /* Lay all displays over the actual blank glass areas; controls are independent images plus SVG hit regions. */

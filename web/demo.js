@@ -433,6 +433,35 @@ const INDS = [['off', '끔'], ['left', '◀ 왼쪽'], ['right', '오른쪽 ▶']
 const NIGHTS = [[false, '낮'], [true, '밤']];
 const PHASE_KO = { idle: '정차', accel: '가속', cruise: '순항', brake: '감속', limit: '리미터' };
 const Car = { mode: 'auto', v: {}, extra: {}, els: {}, sendT: null, sentAt: 0 };
+/** (1.32.0) the ambient light: each module's colour on the cabin picture (data-loc: its location) and in the panel */
+let ambDots = '';
+function paintAmbient() {
+  const a = Car.amb, g = document.querySelector('#sceneBg .g20-night-ambient');
+  if (!a || !g) return;
+  const rgb = (c) => 'rgb(' + c.join(',') + ')';
+  g.classList.toggle('ours', a.ours > 0);
+  g.querySelectorAll('.amb').forEach((e) => {
+    const l = a.lights.find((x) => x.loc === Number(e.dataset.loc));
+    if (!l) return;
+    e.style.stroke = rgb(l.rgb); e.style.color = rgb(l.rgb); e.style.opacity = String(Math.max(0, Math.min(1, l.bright / 100)));
+  });
+  const box = $('#ambLights');
+  if (box) {
+    const key = a.lights.map((l) => l.rgb.join('.') + (l.ours ? '*' : '') + l.bright).join('|');
+    if (box.dataset.k !== key) {
+      box.dataset.k = key;
+      box.replaceChildren(...a.lights.map((l) => el('i', { className: l.ours ? 'ours' : '', title: 'LIN ' + (l.bus + 1) + ' · ' + l.nad + ' · 0x' + l.loc.toString(16) + (l.ours ? ' · Ambient config ' + l.bright + '%' : ' · 차의 색'), style: 'background:' + rgb(l.rgb) + ';opacity:' + Math.max(0.25, l.bright / 100) })));
+    }
+  }
+  if (a.palette && ambDots !== a.palette.join('|')) {
+    ambDots = a.palette.join('|');
+    $('#ambSlotSeg').querySelectorAll('button').forEach((b) => {
+      const c = a.palette[Number(b.dataset.v)];
+      if (c && !b.querySelector('.dot')) b.prepend(el('span', { className: 'dot', style: 'background:' + rgb(c) }));
+    });
+  }
+  segSync($('#ambSlotSeg'), a.slot);
+}
 function seg(box, items, onPick) {
   box.replaceChildren(...items.map(([v, t]) => el('button', { textContent: t, 'data-v': String(v), on: { click: () => onPick(v) } })));
 }
@@ -490,6 +519,8 @@ function buildCar() {
     });
     hud.addEventListener('dblclick', () => { if (document.body.classList.contains('real')) put(0, 0, true); });
   }
+  // (1.32.0) the ambient light's colour as BMW's menu sets it (Ambient config takes it as the driver's own)
+  seg($('#ambSlotSeg'), Array.from({ length: 12 }, (_, i) => [i + 1, String(i + 1)]), (v) => send({ t: 'extra', k: 'ambSlot', v }));
   // (1.31.0) the engine's tests
   $('#knockBtn').onclick = () => send({ t: 'knock' });
   $('#limiterBtn').onclick = () => send({ t: 'limiter' });
@@ -539,7 +570,7 @@ Car.update = (m) => {
   // (a value being dragged here stays as the hand has it)
   Object.keys(m.v).forEach((k) => { if (!Car.els[k] || document.activeElement !== Car.els[k].r) Car.v[k] = m.v[k]; });
   Car.phase = m.phase; Car.kind = m.kind || 'petrol'; Car.kindFrom = m.kindFrom;
-  Car.indAt = m.indAt || 0; Car.knock = m.knock || null;      // (1.30.0: the turn signal's beat start, the knock test)
+  Car.indAt = m.indAt || 0; Car.knock = m.knock || null; Car.amb = m.amb || null; paintAmbient();      // (1.30.0: the turn signal's beat start, the knock test)
   syncCar();
   if (Adas) Adas.update(Car.extra, m.adas);
   if (Road) Road.update(Car.extra, m.road, Car.v && Car.v.speed);

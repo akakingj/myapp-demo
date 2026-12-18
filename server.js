@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.31.1';
+const DEMO_VERSION = '1.32.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -836,6 +836,8 @@ function onPage(ws, m) {
         if (m.k === 'odo' && !(Number.isFinite(m.v) && m.v >= 0 && m.v < 2000000)) break;
         if (m.k === 'trip' && !(Number.isFinite(m.v) && (m.v === -1 || (m.v >= 0 && m.v < 2000000)))) break;
         if (m.k === 'tripMin' && !(Number.isInteger(m.v) && m.v >= 0 && m.v < 60000)) break;
+        // (1.32.0) the ambient light's colour slot, as BMW's menu (FARBAUSWAHL_1..12)
+        if (m.k === 'ambSlot' && !(Number.isInteger(m.v) && m.v >= 1 && m.v <= AMB_SLOTS)) break;
         if (m.k === 'odo' || m.k === 'trip') m.v = m.v === -1 ? -1 : Math.round(m.v * 10) / 10;
         if (Object.prototype.hasOwnProperty.call(EXTRA0, m.k) && typeof m.v === typeof EXTRA0[m.k]) {
             if (m.k === 'indicator' && ['off', 'left', 'right', 'both'].indexOf(m.v) < 0) break;
@@ -933,6 +935,7 @@ function start(id) {
         ch.on('error', (e) => appLog('error', 'demo: app process: ' + e.message));
         ch.on('message', (m) => {
             if (m.t === 'cluster') { onCluster(id, ch, m); return; }
+            if (m.t === 'amb') { onAmbient(m); return; }
             if (App.child !== ch) return;
             if (m.t === 'log') appLog(m.l, m.s);
             else if (m.t === 'loaded') loaded();
@@ -989,7 +992,8 @@ function bgStart(id) {
         ch.stderr.on('data', errLines);
         ch.on('error', (e) => appLog('error', '[' + id + '] ' + e.message));
         ch.on('message', (m) => {
-            if (m.t === 'cluster') onCluster(id, ch, m);
+            if (m.t === 'amb') onAmbient(m);
+            else if (m.t === 'cluster') onCluster(id, ch, m);
             else if (m.t === 'log' && m.l === 'error') appLog('error', '[' + id + '] ' + m.s);
             else if (m.t === 'spec') vehSendTo(ch);
         });
@@ -1034,7 +1038,7 @@ const VEH0 = { pedal: 0, throttle: 3, speed: 0, rpm: 750, gear: 0, stage: 'P', d
     oil: 96, coolant: 90, gearbox: 78, iat: 31, outside: 20, fuelPct: 55, frange: 520, steer: 0, yaw: 0, gLat: 0, gLong: 0, tyreP: 2.5, tyreT: 25, soc: 70, kw: 0, battTemp: 26, erange: 30 };
 const ADAS = require('./adas');
 const ROAD = require('./road');
-const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, assistResume: 60, assistGap: 2, assistGapControl: false, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() , odo: 12345, trip: 123.4, tripMin: 95 };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
+const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, assistResume: 60, assistGap: 2, assistGapControl: false, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() , odo: 12345, trip: 123.4, tripMin: 95 , ambSlot: 1 };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
 /* ---------------- the car's kind: petrol, diesel, an M car, a plug-in hybrid ----------------
  * The Car profile's Engine decides (every app follows it); left to Auto, the demo's own (EXTRA vtype), which the car's
  * signals then say (Vehicle2 typeEngine, a plug-in hybrid's drive mode names and battery: demo/preload.js). The panel's
@@ -1314,6 +1318,7 @@ function vehOut() {
         odo: Veh.extra.odo, trip: Veh.extra.trip, tripMin: Veh.extra.tripMin,
         // (1.31.0) the knock test (the engine unit's knock retard, degrees, and its flag) and the turn signal's beat start
         knock: knockNow(), indAt: Veh.indAt || 0,
+        amb: ambOut(),                                                      // (1.32.0) the ambient light
         // (AUTO H on the console: on, and holding the car while it stands - demo/preload.js sends it as the car's StandStillFunction)
         autoHold: (Veh.extra.tt || {}).autoH ? (v.speed < 1 ? 2 : 1) : 0,
         // (1.16.0) what the front camera sees now (demo/adas.js): demo/preload.js sends it as the camera's events
@@ -1325,12 +1330,57 @@ function vehOut() {
     if (kind === 'diesel') delete o.timing;
     return o;
 }
+/* ---------------- (1.32.0) the ambient light, as Ambient config drives it ----------------
+   Two ways, as on the car (apps/ambient_config): BMW's own colour slots (ComfortFunctionIuK ambientLightInteriorColour,
+   1..12: demo/preload.js takes the set and sends {t:'amb', k:'slot'}; the status goes back to every app once a second),
+   and any colour on each LED module through the body controller's two LIN buses (UDS 2E DA5E / E3D1 to BDC 0x40:
+   demo/preload.js answers for the BDC and sends {t:'amb', k:'lin'}). A module shows its colour for the seconds asked,
+   then the car's own colour again; off gives the car's colour at once. The lights: a G20's 19, as the app's lin.js has
+   them (bus, NAD, location). Which colour a slot is depends on the car: these are the demo's. */
+const AMB_SLOTS = 12;
+const AMB_SLOT_RGB = [null, [255, 138, 61], [255, 74, 61], [255, 206, 74], [245, 245, 240], [64, 140, 255], [96, 220, 255],
+    [90, 240, 170], [118, 226, 82], [170, 110, 255], [255, 100, 200], [214, 160, 100], [168, 180, 200]];
+const AMB_LIGHTS = [[0, 1, 0x0f], [0, 2, 0x0e], [0, 3, 0x0c], [0, 4, 0x12], [0, 5, 0x22], [0, 6, 0x10], [0, 7, 0x04],
+    [1, 1, 0x15], [1, 2, 0x17], [1, 3, 0x13], [1, 4, 0x01], [1, 5, 0x03], [1, 6, 0x08], [1, 7, 0x07], [1, 8, 0x05], [1, 9, 0x0b],
+    [1, 10, 0x21], [1, 11, 0x09], [1, 12, 0x02]];
+const Amb = {};                // 'bus:nad' -> { rgb, bright, until }: what Ambient config put on the module
+let ambWrites = 0;
+function onAmbient(m) {
+    if (m.k === 'slot') {
+        const n = Number(m.v);
+        if (!Number.isInteger(n) || n < 1 || n > AMB_SLOTS) return;
+        if (n !== Veh.extra.ambSlot) appLog('info', 'demo: ambient colour ' + n + ' (set by an app, as in BMW\'s menu)');
+        Veh.extra.ambSlot = n;
+    } else if (m.k === 'lin') {
+        const bus = m.bus, nad = m.nad | 0, now = Date.now();
+        if (bus !== 0 && bus !== 1) return;
+        ambWrites++;
+        AMB_LIGHTS.filter((l) => l[0] === bus && (nad === 0 || l[1] === nad)).forEach(([b, n]) => {
+            const k = b + ':' + n, was = Amb[k] && Amb[k].until > now ? Amb[k].rgb : AMB_SLOT_RGB[Veh.extra.ambSlot || 1];
+            if (!m.on) { delete Amb[k]; return; }
+            const rgb = [0, 1, 2].map((i) => (m.rgb[i] === 0xff ? was[i] : Math.max(0, Math.min(254, m.rgb[i] | 0))));   // (FF: no change)
+            Amb[k] = { rgb, bright: Math.max(0, Math.min(100, m.bright | 0)), until: now + Math.max(1, Math.min(254, m.secs | 0)) * 1000 };
+        });
+    } else return;
+    toPages(vehMsg());
+}
+function ambOut() {
+    const now = Date.now(), slot = Veh.extra.ambSlot || 1, car = AMB_SLOT_RGB[slot];
+    let ours = 0;
+    const lights = AMB_LIGHTS.map(([bus, nad, loc]) => {
+        const o = Amb[bus + ':' + nad], on = !!(o && o.until > now);
+        if (on) ours++;
+        return { bus, nad, loc, rgb: on ? o.rgb : car, bright: on ? o.bright : 100, ours: on };
+    });
+    return { slot, ours, writes: ambWrites, lights };
+}
+
 /** (1.31.0) the knock test: 3 degrees retarded and the flag for a second, 1.5 the next, then none */
 function knockNow() {
     const t = Date.now() - (Veh.knockAt || 0);
     return t < 1000 ? { retard: 3, flag: 1 } : t < 2000 ? { retard: 1.5, flag: 0 } : { retard: 0, flag: 0 };
 }
-const vehMsg = () => ({ t: 'veh', nav: Nav.info(), indAt: Veh.indAt || 0, knock: knockNow(), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
+const vehMsg = () => ({ t: 'veh', nav: Nav.info(), indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
     road: Object.assign({ drive: Drive.info(), route: Route.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps

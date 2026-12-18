@@ -176,7 +176,9 @@ function eventList() {
         { distanceToDestination: 4200, maneuver: { intersection: { direction: 'RIGHT', formattedDistance: { distance: String(d), unit: 'METER' }, description: { elements: [{ text: NAV.next }] } } } }] }] };
 }
 // ((1.17.0) the camera's signs and the car's position too: AK HUD Info reads them only with a proxy)
-const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, LANE_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF];
+// (1.32.0) the ambient light's interface: a proxy too, so its colour can be set (Ambient config's colour slots)
+const LIGHT_IF = 'de.bmw.infotainment.misc.ComfortFunctionIuK';
+const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, LANE_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF, LIGHT_IF];
 const BUS = {};
 const wrappedSignals = new WeakMap();
 function fire(iface, ev, value, feedFn) {
@@ -206,6 +208,16 @@ function eventSignals(sig) {
         call(proxy, method, ...a) {
             if (proxy && proxy.__demoList) return method === 'queryContent' ? Promise.resolve(eventList()) : Promise.reject(new Error('demo: ' + method + ' not here'));
             return typeof sig.call === 'function' ? sig.call(proxy, method, ...a) : Promise.reject(new Error('emulator: no SOME/IP'));
+        },
+        // (1.32.0) the ambient light's colour slot set (BMW's menu: FARBAUSWAHL_n), to the server; its status comes back
+        set(proxy, field, value, ...a) {
+            if (proxy && proxy.__demoIface === LIGHT_IF && field === 'ambientLightInteriorColour') {
+                const m = /^FARBAUSWAHL_(\d+)$/.exec(String(value && value.controlMenuAmbientePanoramicRoofInteriorLighting));
+                if (!m) return Promise.reject(new Error('demo: only the colour slot is set here'));
+                send({ t: 'amb', k: 'slot', v: Number(m[1]) });
+                return Promise.resolve();
+            }
+            return typeof sig.set === 'function' ? sig.set(proxy, field, value, ...a) : Promise.reject(new Error('emulator: no SOME/IP'));
         },
         on(proxy, ev, fn, log) {
             if (proxy && proxy.__demoIface) {
@@ -262,6 +274,8 @@ const PHEV_MODES = { COMFORT: 'PHEV_HYBRID_STANDARD', SPORT: 'PHEV_SPORT_STANDAR
 const TANK_L = 59, ODO_KM = 12345, AVG_L100 = 8.4;
 function slowSignals(feed, v) {
     const num = (x) => typeof x === 'number' && isFinite(x);
+    // (1.32.0) the ambient light's colour slot (BMW's menu), as the car reports it: Ambient config's driver's colour
+    if (v.amb && num(v.amb.slot)) feed(LIGHT_IF, 'statusAmbientLightInteriorColour', { statusMenuAmbientePanoramicRoofInteriorLighting: 'FARBAUSWAHL_' + v.amb.slot });
     const d = new Date();
     feed('de.bmw.infotainment.KombiIF', 'statusShowTimeDate', { statusDisplayClockTimeDate: 1, displayHour: d.getHours(), displayMinute: d.getMinutes(), displaySecond: d.getSeconds() });
     feed('de.bmw.infotainment.KombiIF', 'statusRangeTankStatus', {
@@ -483,6 +497,66 @@ function demoDiag(mod) {
     return Object.assign({}, mod, { ReadOnlyDiag: DemoDiag });
 }
 
+/* ---------------- (1.32.0) Ambient config's body controller ----------------
+   Its lights (apps/ambient_config/lights.js, lin.js) through the kit's Diag (UDS over the head unit's TASU link) to the
+   body controller, BDC 0x40: the index (22 F150: BDC_G05), the session (22 F186), each LIN bus's 26 light records
+   (22 DA5F / E3D1: location, blue, green, red, brightness, white, four faults; an empty one FF) and the writes
+   (2E DA5E / E3D1: NAD (0: the whole bus), on, brightness, red, green, blue, seconds). Here the server's G20 lights
+   answer (the colour each shows now), each write goes to the server ({t:'amb', k:'lin'}: the cabin picture's lines),
+   and one request at a time takes about as long as on the car's gateway (~180 ms a write). Any other unit or service
+   is refused (the high beam's flashes: no headlights in the demo). Only in Ambient config's process. */
+const AMB = process.argv.some((a) => /ambient_config/.test(a));
+function demoBdc(mod) {
+    const EE = require('events');
+    const lightsOf = (bus) => ((VEH && VEH.amb && VEH.amb.lights) || []).filter((l) => l.bus === bus).sort((a, b) => a.nad - b.nad);
+    function records(bus) {
+        const out = [];
+        for (let nad = 1; nad <= 26; nad++) {
+            const l = lightsOf(bus).find((x) => x.nad === nad);
+            out.push.apply(out, l ? [l.loc, l.rgb[2], l.rgb[1], l.rgb[0], l.bright, 0, 0, 0, 0, 0] : [0xff, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        }
+        return out;
+    }
+    class DemoBdc extends EE {
+        constructor(signals, log) { super(); this.log = log; this.quiet = false; this.busyLog = true; this._q = Promise.resolve(); }
+        async init() { return this; }
+        get available() { return true; }
+        parked() { return false; }
+        wake() {}
+        cancel() {}
+        async functional(sid, data) {
+            const m = new Map();
+            if (sid === 0x22 && data && data[0] === 0xf1 && data[1] === 0x50) m.set(0x40, [0x62, 0xf1, 0x50, 0x0f, 0x26, 0x80]);
+            return m;
+        }
+        physical(target, sid, data) {
+            const d = Array.prototype.slice.call(data || []);
+            const p = this._q.then(() => new Promise((res) => setTimeout(() => res(this._answer(target, sid, d)), sid === 0x2e ? 180 : 350)));
+            this._q = p.catch(() => {});
+            return p;
+        }
+        _answer(target, sid, d) {
+            if (target !== 0x40) return [0x7f, sid, 0x11];
+            const did = (d[0] << 8) | d[1];
+            if (sid === 0x22) {
+                if (did === 0xf150) return [0x62, 0xf1, 0x50, 0x0f, 0x26, 0x80];
+                if (did === 0xf186) return [0x62, 0xf1, 0x86, 0x01];
+                if (did === 0xda5f || did === 0xe3d1) {
+                    if (!VEH || !VEH.amb) return [0x7f, 0x22, 0x21];              // (busy: not yet, it asks again)
+                    return [0x62, d[0], d[1]].concat(records(did === 0xda5f ? 0 : 1));
+                }
+                return [0x7f, 0x22, 0x31];
+            }
+            if (sid === 0x2e && (did === 0xda5e || did === 0xe3d1) && d.length >= 9) {
+                send({ t: 'amb', k: 'lin', bus: did === 0xda5e ? 0 : 1, nad: d[2], on: d[3], bright: d[4], rgb: [d[5], d[6], d[7]], secs: d[8] });
+                return [0x6e, d[0], d[1]];
+            }
+            return [0x7f, sid, sid === 0x2e ? 0x31 : 0x11];
+        }
+    }
+    return Object.assign({}, mod, { Diag: DemoBdc });
+}
+
 /* ---------------- the hooks, by the module's file ---------------- */
 // (marks are own properties: a class's static is inherited - ClusterRender extends EventEmitter)
 function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -505,6 +579,7 @@ const ours = function (request, parent, isMain) {
     if (base === 'data.js' && mod && typeof mod.startData === 'function') return swap(mod, wrapData);
     if (base === 'adas_feed.js' && mod && typeof mod.startFeed === 'function') return swap(mod, wrapFeed);
     if (base === 'readonly-diag.js' && ID8 && mod && typeof mod.ReadOnlyDiag === 'function') return swap(mod, demoDiag);
+    if (base === 'diag.js' && AMB && mod && typeof mod.Diag === 'function') return swap(mod, demoBdc);
     return mod;
 };
 /* (1.17.0) every app's ctx with the events above, not only the modules wrapped here: hu-stub.js answers require('kit/mgu')
