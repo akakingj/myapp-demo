@@ -526,3 +526,18 @@ body.real .g20-console-svg { transform:skewX(5deg); }
 .demo-acc-readout { font-size:12px; color:#9be5a9; white-space:nowrap; padding:3px 7px; border-radius:5px; background:#183325; font-variant-numeric:tabular-nums; }
 .demo-acc-readout[hidden] { display:none; }
 #accSpeedIn { width:66px; font-size:12px; }
+
+/* G20 cabin photo: the actual hazard button between the central air vents.
+ * Keep the native photo face visible when off; only illuminate the triangle on each flash. */
+#hazardDash { display:none; }
+body.real #hazardDash {
+  display:grid; place-items:center; position:absolute; z-index:4;
+  left:calc(var(--k)*1085px); top:calc(var(--k)*526px);
+  width:calc(var(--k)*64px); height:calc(var(--k)*39px);
+  padding:0; border:0; border-radius:calc(var(--k)*4px); background:transparent;
+  cursor:pointer; color:#ff453c; touch-action:manipulation;
+}
+#hazardDash > svg { width:calc(var(--k)*22px); height:calc(var(--k)*20px); opacity:0; pointer-events:none; }
+#hazardDash:hover { box-shadow:inset 0 0 0 1px #ff6c6655; }
+#hazardDash:focus-visible { outline:2px solid #fbc8a4; outline-offset:2px; }
+#hazardDash.flash > svg { opacity:1; filter:drop-shadow(0 0 calc(var(--k)*4px) #ff342c); color:#ff6558; }
