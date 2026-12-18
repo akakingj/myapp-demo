@@ -823,30 +823,34 @@ $('#carView').onchange = (e) => { carView = e.target.value; try { localStorage.s
 const Mock = (() => {
   const W = 1920, H = 720, FONT = '"Segoe UI", Arial, sans-serif';
   const palette = {
-    COMFORT: { accent: '#c0a28f', bright: '#e5b3a0', edge: '#4e3a36' },
-    SPORT: { accent: '#e14743', bright: '#ff7756', edge: '#542c2d' },
-    'SPORT+': { accent: '#ed463a', bright: '#ff8a62', edge: '#602a30' },
-    'ECO PRO': { accent: '#46a5dc', bright: '#9bdcff', edge: '#254656' }
+    COMFORT: { accent: '#d65d39', bright: '#ffac75', edge: '#54221c' },
+    SPORT: { accent: '#f34d37', bright: '#ff9071', edge: '#68191b' },
+    'SPORT+': { accent: '#ff3a2d', bright: '#ff9e69', edge: '#731419' },
+    'ECO PRO': { accent: '#50a7e3', bright: '#99d8ff', edge: '#203b59' }
   };
   const cv = () => Object.assign(document.createElement('canvas'), { width: W, height: H });
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
   const mix = (a, b, t) => a + (b - a) * t;
-  // A broken-arch silhouette with a gently rounded shoulder, measured along its length.
-  // Bottom-to-top on the left; mirrored so the tachometer rises counterclockwise on the right.
-  const K = [[594, 603], [389, 592], [236, 544], [135, 432], [111, 337], [169, 214], [310, 135], [592, 83]];
-  const points = [], distances = []; let len = 0;
-  // Preserve the straight facets; soften each join with a short quadratic corner.
-  let previous=K[0]; points.push(previous);
-  const toward=(a,b,dist)=>{ const l=Math.hypot(b[0]-a[0],b[1]-a[1]); return [mix(a[0],b[0],dist/l),mix(a[1],b[1],dist/l)]; };
-  const segment=(a,b)=>{const n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/5));for(let i=1;i<=n;i++)points.push([mix(a[0],b[0],i/n),mix(a[1],b[1],i/n)]);};
-  for(let i=1;i<K.length-1;i++){
-    const a=K[i-1], b=K[i], d=K[i+1], radius=Math.min(35,Math.hypot(a[0]-b[0],a[1]-b[1])*.23,Math.hypot(d[0]-b[0],d[1]-b[1])*.23);
-    const entry=toward(b,a,radius), exit=toward(b,d,radius);
-    segment(previous,entry);
-    for(let s=1;s<=16;s++){const t=s/16,u=1-t;points.push([0,1].map(k=>u*u*entry[k]+2*u*t*b[k]+t*t*exit[k]));}
-    previous=exit;
+  // One continuous sweeping scale, restrained by two straight end sections.
+  // The reference informs the black/glowing instrument aesthetic, not a bitmap or a traced shape.
+  // Measured from bottom to top, then mirrored for the counterclockwise tachometer.
+  const points = [[609, 607]], distances = []; let len = 0;
+  function segment(b) {
+    const a=points[points.length-1], n=Math.max(2,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/4));
+    for(let i=1;i<=n;i++) points.push([mix(a[0],b[0],i/n),mix(a[1],b[1],i/n)]);
   }
-  segment(previous,K[K.length-1]);
+  function curve(b,c,d) {
+    const a=points[points.length-1];
+    for(let i=1;i<=54;i++){
+      const t=i/54,u=1-t;
+      points.push([0,1].map(k=>u*u*u*a[k]+3*u*u*t*b[k]+3*u*t*t*c[k]+t*t*t*d[k]));
+    }
+  }
+  segment([335,607]);
+  curve([268,607],[218,568],[186,517]);
+  curve([132,431],[98,354],[122,291]);
+  curve([151,217],[239,138],[314,123]);
+  segment([629,62]);
   points.forEach((p, i) => { if (i) len += Math.hypot(p[0]-points[i-1][0], p[1]-points[i-1][1]); distances.push(len); });
   function pos(t, inset=0, right=false) {
     const l = clamp(t, 0, 1)*len;
@@ -874,33 +878,28 @@ const Mock = (() => {
     const key = mapVisible ? 'underLive' : 'under';
     if (cache[key]) return cache[key];
     const out=cv(), c=out.getContext('2d'), map=cv(), m=map.getContext('2d');
-    c.fillStyle='#07090c'; c.fillRect(0,0,W,H);
+    c.fillStyle='#030406'; c.fillRect(0,0,W,H);
     if(mapVisible) return (cache[key]=out);  // the app/map slot owns the middle; no duplicate route behind it
-    // An illustrative navigation backdrop when no live navigation image is provided.
-    // Use asymmetric blocks and curved streets rather than a bright rectangular grid.
-    m.fillStyle='#151b20'; m.fillRect(0,0,W,H);
-    let seed=31; const jitter=(n)=>{ seed=seed*16807%2147483647; return (seed/2147483647-.5)*2*n; };
-    function street(pts, color, width) {
-      m.beginPath(); pts.forEach((p,i)=>i?m.lineTo(...p):m.moveTo(...p)); m.lineCap='round'; m.lineJoin='round'; m.strokeStyle=color; m.lineWidth=width; m.stroke();
+    // An understated illustrative map. Intentionally sparse so the numbers and app data dominate.
+    const glow=m.createRadialGradient(958,383,28,958,383,430);
+    glow.addColorStop(0,'#111c2d'); glow.addColorStop(.67,'#080e18'); glow.addColorStop(1,'#00000000');
+    m.fillStyle=glow; m.fillRect(0,0,W,H);
+    function road(pts,color,width){
+      m.beginPath(); pts.forEach((p,i)=>i?m.lineTo(...p):m.moveTo(...p));
+      m.lineJoin='round';m.lineCap='round';m.strokeStyle=color;m.lineWidth=width;m.stroke();
     }
-    for(let y=-75;y<900;y+=62) {
-      const pts=[]; for(let x=250;x<1740;x+=112) pts.push([x, y+.20*(x-960)+jitter(18)]);
-      street(pts,'#2a3339',5); street(pts,'#41494a',1.5);
-    }
-    for(let x=240;x<1800;x+=93) {
-      const pts=[]; for(let y=-140;y<860;y+=116) pts.push([x-.25*y+jitter(15),y]);
-      street(pts,'#293237',5); street(pts,'#3f4748',1.2);
-    }
-    street([[605,720],[709,590],[840,520],[944,382],[1036,244],[1103,80],[1230,-50]],'#545b53',10);
-    street([[605,720],[709,590],[840,520],[944,382],[1036,244],[1103,80],[1230,-50]],'#6b7468',2.2);
-    street([[960,625],[960,492],[944,382],[1036,244],[1103,80]],'#487988',7);
+    road([[653,196],[815,225],[907,198],[1020,105],[1190,128]],'#354050',3.5);
+    road([[815,225],[842,287],[917,319],[1050,267],[1210,280]],'#303b4a',3);
+    road([[733,501],[844,471],[921,405],[1044,395],[1158,435],[1281,388]],'#344151',4);
+    road([[1030,395],[1098,518],[1215,557]],'#2a3646',3);
+    road([[798,595],[889,542],[960,481],[970,402],[941,325],[1049,267],[1102,188]],'#697687',5);
     m.globalCompositeOperation='destination-in';
-    const fade=m.createRadialGradient(960,350,80,960,350,425); fade.addColorStop(0,'#fff'); fade.addColorStop(.67,'#ffffffd5'); fade.addColorStop(1,'#ffffff00');
-    m.fillStyle=fade; m.fillRect(0,0,W,H); c.drawImage(map,0,0);
-    // Neutral glass shading (no added blur on live data).
-    const g=c.createLinearGradient(0,0,0,H); g.addColorStop(0,'#00000020'); g.addColorStop(.3,'#00000000'); g.addColorStop(1,'#00000035');
-    c.fillStyle=g; c.fillRect(0,0,W,H);
-    c.fillStyle='#a9d3df'; c.beginPath(); c.moveTo(960,459); c.lineTo(945,489); c.lineTo(960,482); c.lineTo(975,489); c.closePath(); c.fill();
+    const fade=m.createRadialGradient(958,350,115,958,350,460);
+    fade.addColorStop(0,'#fff');fade.addColorStop(.62,'#ffffffd9');fade.addColorStop(1,'#ffffff00');
+    m.fillStyle=fade;m.fillRect(0,0,W,H);c.drawImage(map,0,0);
+    c.save();c.shadowColor='#e56739';c.shadowBlur=12;
+    c.fillStyle='#e87d46';c.beginPath();c.moveTo(960,462);c.lineTo(940,495);c.lineTo(960,484);c.lineTo(980,495);c.closePath();c.fill();
+    c.restore();
     return (cache[key]=out);
   }
   function dialBase(mode, kind) {
@@ -909,40 +908,49 @@ const Mock = (() => {
     const canvas=cv(), c=canvas.getContext('2d'), p=palette[mode] || palette.COMFORT;
     for(const right of [false,true]) {
       const rpmMax=kind==='diesel'?6:8, max=right?rpmMax:260, step=right?.2:10;
-      // Thin etched frame, depth rail and precise index marks.
-      rail(c,right,0,1,-2,'#242930',17);
-      rail(c,right,0,1,-7,'#59606a',2);
-      rail(c,right,0,1,2,p.edge,9);
-      rail(c,right,0,1,12,'#343b42',2);
-      if(right) rail(c,true,kind==='diesel'?4.6/6:6.4/8,1,2,'#ad3e3e',8);
+      // A single clean silver outline. The colour is a dim inner light, not a second raised bezel.
+      c.save();
+      c.shadowColor=p.accent;c.shadowBlur=18;
+      rail(c,right,0,1,27,p.edge,10);
+      c.restore();
+      rail(c,right,0,1,0,'#ced4db',2.8);
+      rail(c,right,0,1,27,p.edge,4);
+      if(right) rail(c,true,kind==='diesel'?4.6/6:6.4/8,1,27,'#c13831',5);
       const units=Math.round(max/step);
       for(let i=0;i<=units;i++){
         const val=i*step, t=i/units, major=right?i%5===0:i%2===0;
         const hi=right && val>=(kind==='diesel'?4.6:6.4);
-        const tick=hi?'#e87369':major?'#e3e5e6':'#889198';
-        line(c,pos(t,16,right),pos(t,major?36:27,right),tick,major?3.1:1.6);
+        const tick=hi?'#e66f64':major?'#dce1e6':'#858a91';
+        line(c,pos(t,3,right),pos(t,major?22:13,right),tick,major?2.5:1.4);
         if(major) {
-          const point=pos(t,62,right);
-          label(c,Math.round(val),point[0],point[1],right?35:30,hi?'#ecaaa0':'#e3e7ea',600);
+          const point=pos(t,53,right);
+          label(c,Math.round(val),point[0],point[1],right?33:29,hi?'#e9a09a':'#e2e6ea',500);
         }
       }
     }
     // Separate datum for the readouts; does not cross the map slot.
     for(const right of [false,true]){
-      const x=right?1363:276, width=281;
+      const x=right?1343:310, width=267;
       const grad=c.createLinearGradient(x,0,x+width,0); grad.addColorStop(0,'#73808c00'); grad.addColorStop(.22,'#53606c'); grad.addColorStop(.78,'#53606c'); grad.addColorStop(1,'#73808c00');
-      line(c,[x,418],[x+width,418],grad,1.5);
+      line(c,[x,409],[x+width,409],grad,2);
     }
     return (cache[key]=canvas);
   }
-  function bar(c,x,y,w,value,caption,high=false) {
-    const p=clamp(value,0,100)/100;
-    label(c,caption,x,y-19,21,'#a9b3ba',500,'left');
-    const sections=12;
-    for(let i=0;i<sections;i++){
-      c.fillStyle='#273037'; c.fillRect(x+i*w/sections,y,w/sections-3,6);
-      if(p>i/sections){c.fillStyle=high?'#e9745d':'#b6c4ca'; c.fillRect(x+i*w/sections,y,Math.min(w/sections-3,(p-i/sections)*w),6);}
+  // Compact auxiliary instruments outside the main scales; no overlap with the speed/RPM data.
+  function sideGauge(c,right,raw,caption,high) {
+    const p=clamp(raw,0,100)/100,x=right?1852:68,top=442,bottom=584,h=bottom-top,dir=right?-1:1;
+    const g=c.createLinearGradient(x,top,x,bottom);g.addColorStop(0,high?'#c44737':'#c5cdd5');g.addColorStop(1,'#5c748a');
+    c.fillStyle='#222931';c.fillRect(x-3,top,6,h);
+    c.fillStyle=g;c.fillRect(x-3,bottom-h*p,6,h*p);
+    const y=bottom-h*p;
+    line(c,[x-9,y],[x+9,y],high?'#e96550':'#e2e8ee',3);
+    for(let i=0;i<=4;i++){
+      const yy=top+i*h/4;
+      line(c,[x+dir*12,yy],[x+dir*(i%2===0?23:18),yy],'#69727c',1.5);
     }
+    label(c,right?'H':'F',x+dir*34,top,20,'#b4bdc6',500);
+    label(c,right?'C':'E',x+dir*34,bottom,20,'#b4bdc6',500);
+    label(c,caption,x+dir*14,618,21,high?'#ef7b61':'#d2d8df',500);
   }
   let lastMapVisible=null;
   function draw(v, x, kind='petrol') {
@@ -952,23 +960,25 @@ const Mock = (() => {
     c.clearRect(0,0,W,H); c.drawImage(dialBase(mode,kind),0,0);
     const speed=clamp(v.speed,0,260), rpm=clamp(v.rpm,0,rpmMax*1000);
     for(const [right,t] of [[false,speed/260],[true,rpm/(rpmMax*1000)]]){
-      rail(c,right,0,t,2,p.accent,8);
-      rail(c,right,0,t,-2,p.bright,2);
-      line(c,pos(t,-10,right),pos(t,38,right),'#f8f7f2',5);
+      c.save(); c.shadowColor=p.accent;c.shadowBlur=16;
+      rail(c,right,0,t,27,p.accent,5); c.restore();
+      rail(c,right,0,t,27,p.bright,1.4);
+      line(c,pos(t,-3,right),pos(t,32,right),'#f1e5db',3.5);
+      line(c,pos(t,32,right),pos(t,42,right),p.bright,3);
     }
-    label(c,Math.round(Number(v.speed)||0),416,340,112,'#f4f5f6',600);
-    label(c,'km/h',416,398,27,'#bfc8cc',500);
+    label(c,Math.round(Number(v.speed)||0),443,353,104,'#f2f3f5',600);
+    label(c,'km/h',443,398,25,'#bfc8cc',500);
     const stage=String(v.stage||'P'), gear=(stage==='M'||stage==='S')?stage+(v.gear||''):stage;
-    label(c,gear,1504,340,106,'#f4f5f6',600);
-    label(c,mode,1504,397,27,p.bright,600);
-    label(c,'1/min × 1000',1504,254,24,'#a8b2b9',500);
-    if(Number.isFinite(Number(v.fuelPct))) bar(c,317,477,198,v.fuelPct,'FUEL',Number(v.fuelPct)<12);
-    if(Number.isFinite(Number(v.coolant))) bar(c,1405,477,198,(Number(v.coolant)-20)/110*100,Math.round(v.coolant)+' °C',Number(v.coolant)>115);
+    label(c,gear,1474,351,100,'#f4f5f6',600);
+    label(c,mode,1474,397,25,p.bright,500);
+    label(c,'1/min × 1000',1474,263,23,'#a8b2b9',500);
+    if(Number.isFinite(Number(v.fuelPct))) sideGauge(c,false,v.fuelPct,Math.round(v.fuelPct)+'%',Number(v.fuelPct)<12);
+    if(Number.isFinite(Number(v.coolant))) sideGauge(c,true,(Number(v.coolant)-20)/110*100,Math.round(v.coolant)+'°C',Number(v.coolant)>115);
     const limit=Number(x&&x.limit);
     if(limit>0){
-      c.fillStyle='#f7f7f5'; c.beginPath(); c.arc(585,472,31,0,Math.PI*2); c.fill();
-      c.strokeStyle='#d43c39'; c.lineWidth=6; c.beginPath(); c.arc(585,474,26,0,Math.PI*2); c.stroke();
-      label(c,limit,585,474,limit>=100?21:26,'#131619',700);
+      c.fillStyle='#f7f7f5'; c.beginPath(); c.arc(675,518,31,0,Math.PI*2); c.fill();
+      c.strokeStyle='#d43c39'; c.lineWidth=6; c.beginPath(); c.arc(675,518,26,0,Math.PI*2); c.stroke();
+      label(c,limit,675,518,limit>=100?21:26,'#131619',700);
     }
   }
   return { draw };
