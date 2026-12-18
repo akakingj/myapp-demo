@@ -252,7 +252,7 @@ export function makeMapView({ cv, get }) {
   }
 
   /** kind: 'phone' | 'own' | 'front' | null (not drawn); the size: the slot's, in the cluster's pixels */
-  function draw(kind, w, h) {
+  function draw(kind, w, h, stockPanel = false) {
     const now = performance.now(), dt = Math.min(0.25, (now - (S.lastT || now)) / 1000); S.lastT = now;
     const { v, x, nav, world } = get();
     S.odo += (Number(v.speed) || 0) / 3.6 * dt;
@@ -261,7 +261,10 @@ export function makeMapView({ cv, get }) {
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     W = w; H = h; k = h / 480;
     c.save(); c.textBaseline = 'alphabetic';
-    try { (kind === 'phone' ? phone : kind === 'own' ? own : front)(v || {}, x || {}, nav || null, world || null); } finally { c.restore(); }
+    // Stock-style cluster uses a subdued navigation palette even in daylight.
+    // Keep the apps view, camera and shared external window unmodified.
+    const mapValues = stockPanel && kind !== 'front' ? { ...(x || {}), night: true } : (x || {});
+    try { (kind === 'phone' ? phone : kind === 'own' ? own : front)(v || {}, mapValues, nav || null, world || null); } finally { c.restore(); }
   }
   return { draw };
 }
