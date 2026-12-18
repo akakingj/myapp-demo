@@ -155,6 +155,8 @@ body.narrow #panel { width: auto; border-left: 0; border-top: 1px solid var(--li
 #cluster .full { left: 0; top: 0; width: 100%; height: 100%; }
 #cluster .lcd, #cluster .glass { left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; display: none; }
 #cluster.car .lcd { display: block; background: #0a1124; mix-blend-mode: screen; }
+/* Keep the reference-inspired demo panel nearly black without altering custom layouts. */
+#cluster.car:has(#map.stock) .lcd { background: #030509; }
 #cluster.car .glass { display: block; background: linear-gradient(168deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0.018) 34%, rgba(255,255,255,0) 52%); }
 #map { display: none; align-items: center; justify-content: center; color: #6f7f92; font: 600 1.1cqw sans-serif; background-color: #1b222b;
   background-image: linear-gradient(28deg, transparent 47%, #3a4656 47%, #3a4656 53%, transparent 53%), linear-gradient(-62deg, transparent 48%, #2f3a48 48%, #2f3a48 52%, transparent 52%),
