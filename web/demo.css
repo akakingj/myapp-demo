@@ -299,7 +299,6 @@ body.real #grid { display: block; position: relative; overflow: hidden; border-r
 body.real #sceneBg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 body.real .cell { position: absolute; }
 body.real .cell > .cap { display: none; }
-body.real #cHud { left: calc(var(--k) * 330px); top: calc(var(--k) * 110px); }
 body.real #cCluster { left: calc(var(--k) * 160px); top: calc(var(--k) * 392px); }
 body.real #cStage { left: calc(var(--k) * 872px); top: calc(var(--k) * 330px); }
 body.real #cCockpit, body.real #cockpit { display: contents; }
@@ -397,7 +396,6 @@ details.adv[open] > summary { margin-bottom: 6px; }
 body.real #grid { isolation: isolate; background:#090d12; box-shadow: 0 0 0 1px #323941, 0 25px 90px #000c; }
 body.real #sceneBg { z-index: 0; }
 body.real #cHud, body.real #cCluster, body.real #cStage { z-index: 2; }
-body.real #cHud { left: calc(var(--k) * 232px); top: calc(var(--k) * 47px); mix-blend-mode: screen; }
 body.real #cHud #hudBox { isolation: auto; overflow: hidden; mix-blend-mode: screen; }
 /* Blend the entire HUD with the windscreen, as in the baseline. Black backgrounds do not cover the road. */
 body.real #cHud #hudBox > canvas { filter: drop-shadow(0 0 calc(var(--k) * 1.2px) #a9dbf177); }
@@ -433,8 +431,10 @@ body.real #stage, body.real #cluster, body.real #hud2d, body.real #hudMock { ima
 body.real.scene-night .g20-cabin-photo { filter:brightness(.30) saturate(.70) hue-rotate(4deg); }
 body.real.scene-night .g20-night-ambient, body.real.scene-night .g20-headlamp { opacity:1; }
 /* Lay all displays over the actual blank glass areas; controls are independent images plus SVG hit regions. */
-body.real #cHud { left:calc(var(--k)*215px); top:calc(var(--k)*-28px); mix-blend-mode:screen; }
-body.real #cHud:has(#hudBox.low) { top:calc(var(--k)*104px); }
+/* (1.31.1) its place on the glass: the scene's (215, -28), low HUD (215, 104), moved by the panel's --hudX / --hudY */
+body.real #cHud { left:calc(var(--k)*(215px + var(--hudX, 0px))); top:calc(var(--k)*(-28px + var(--hudY, 0px))); mix-blend-mode:screen; cursor:move; touch-action:none; }
+body.real #cHud:has(#hudBox.low) { top:calc(var(--k)*(104px + var(--hudY, 0px))); }
+body.real #cHud.dragging { outline:1px dashed #7fb4ff88; outline-offset:2px; }
 body.real #cHud #hudBox > canvas { filter:drop-shadow(0 0 calc(var(--k)*1px) #a3d2ed55); }
 body.real #cCluster { left:calc(var(--k)*225px); top:calc(var(--k)*351px); }
 body.real #cStage { left:calc(var(--k)*876px); top:calc(var(--k)*313px); }

@@ -461,6 +461,35 @@ function buildCar() {
   $('#mapView').onclick = () => send({ t: 'mapView' });
   mapPicture();
   seg($('#indSeg'), INDS, (v) => send({ t: 'extra', k: 'indicator', v }));
+  // (1.31.1) the HUD's place on the windscreen (driver's view): two sliders, or drag the HUD itself; this browser keeps it
+  {
+    const KEY = 'mguDemo.hudPos', X = $('#hudPosX'), Y = $('#hudPosY');
+    let pos = { x: 0, y: 0 };
+    try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (j && Number.isFinite(j.x) && Number.isFinite(j.y)) pos = j; } catch (e) { /* none kept */ }
+    const clamp = (n, a, b) => Math.max(a, Math.min(b, Math.round(n)));
+    const put = (x, y, keep) => {
+      pos = { x: clamp(x, -400, 400), y: clamp(y, -200, 400) };
+      const g = $('#grid'); g.style.setProperty('--hudX', pos.x + 'px'); g.style.setProperty('--hudY', pos.y + 'px');
+      X.value = pos.x; Y.value = pos.y;
+      $('#hudPosXv').textContent = (pos.x > 0 ? '+' : '') + pos.x; $('#hudPosYv').textContent = (pos.y > 0 ? '+' : '') + pos.y;
+      if (keep) try { localStorage.setItem(KEY, JSON.stringify(pos)); } catch (e) { /* not kept */ }
+    };
+    put(pos.x, pos.y, false);
+    X.oninput = () => put(Number(X.value), pos.y, true);
+    Y.oninput = () => put(pos.x, Number(Y.value), true);
+    $('#hudPosReset').onclick = () => put(0, 0, true);
+    // dragging it: the scene's units (the pointer's move over the scale k)
+    const hud = $('#cHud');
+    hud.addEventListener('pointerdown', (e) => {
+      if (!document.body.classList.contains('real') || document.body.classList.contains('focus-display') || e.button !== 0) return;
+      const k = parseFloat(getComputedStyle($('#grid')).getPropertyValue('--k')) || 1, x0 = e.clientX, y0 = e.clientY, p0 = { ...pos };
+      hud.setPointerCapture(e.pointerId); hud.classList.add('dragging'); e.preventDefault();
+      const move = (ev) => put(p0.x + (ev.clientX - x0) / k, p0.y + (ev.clientY - y0) / k, false);
+      const up = () => { hud.removeEventListener('pointermove', move); hud.classList.remove('dragging'); put(pos.x, pos.y, true); };
+      hud.addEventListener('pointermove', move); hud.addEventListener('pointerup', up, { once: true }); hud.addEventListener('pointercancel', up, { once: true });
+    });
+    hud.addEventListener('dblclick', () => { if (document.body.classList.contains('real')) put(0, 0, true); });
+  }
   // (1.31.0) the engine's tests
   $('#knockBtn').onclick = () => send({ t: 'knock' });
   $('#limiterBtn').onclick = () => send({ t: 'limiter' });

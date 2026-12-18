@@ -178,6 +178,11 @@
   <section data-tab="show">
     <h2>HUD · 경고등 <span class="sub">차의 설정과 표시등</span></h2>
     <div class="lbl">HUD 보기 (차량 설정의 표시 크기)</div><div class="seg2" id="hudSizeSeg"></div>
+    <!-- (1.31.1) where the HUD's picture sits on the windscreen in the driver's view (this browser keeps it) -->
+    <div class="lbl">유리창 HUD 위치 <span class="dim" style="font-size:11px">운전석에서 보기 · HUD를 끌어도 됨</span></div>
+    <div class="slider"><span>좌우</span><input id="hudPosX" type="range" min="-400" max="400" step="1"><span id="hudPosXv"></span></div>
+    <div class="slider"><span>위아래</span><input id="hudPosY" type="range" min="-200" max="400" step="1"><span id="hudPosYv"></span></div>
+    <div class="row"><button id="hudPosReset">처음 위치</button></div>
     <div class="lbl">제한 속도 (표지판)</div><div class="seg2" id="limitSeg"></div>
     <div class="lbl">길 안내 중 <span class="dim" style="font-size:11px">켜면 HUD에 길 이름 · 화살표 · 차로 안내</span></div><div class="seg2" id="guideSeg"></div>
     <details class="adv" id="advTt"><summary>경고등 · 표시등 <span class="dim">하나씩 켜기 · 전구 점검</span></summary>
