@@ -386,7 +386,7 @@ const WAZE = [['off', '안 씀'], ['cluster', '계기판에'], ['hud', 'HUD에']
    again on each page load, as the browser asks.
    (1.25.0) what the map slot holds, drawn by the demo (mapview.js): the phone's map (Waze), the car's own map, Turn View's
    front camera; the car's own map and the camera are the car's, so they show whatever the Waze setting says. While an
-   app has switched Turn View on (AK Cluster ID8's "Turn View camera", AK Cluster Layouts' Turn View centre), the slot shows the camera, as on the car */
+   app has switched Turn View on (AK Cluster Plus's "Turn View camera", AK Cluster' Turn View centre), the slot shows the camera, as on the car */
 const MAPSRC = [['mock', 'Waze'], ['stock', '순정 지도'], ['turnview', '턴뷰 카메라'], ['chairplay', 'ChairPlay 창']];
 const MAPKIND = { mock: 'phone', stock: 'own', turnview: 'front', sidecam: 'side' };
 const MAPSRC_KEY = 'mguDemo.mapSrc';
@@ -406,7 +406,7 @@ function mapPicture() {
     if (v.srcObject !== (live ? mapStream : null)) { v.srcObject = live ? mapStream : null; if (live) v.play().catch(() => {}); }
   });
   $('#mapTvNote').textContent = Car.side ? 'AK Blind Spot: ' + (Car.side.camera === 'left' ? '왼쪽' : '오른쪽') + ' 측면 카메라가 지도 자리에 나옵니다 (데모 그림)'
-    : Car.tv ? '계기판 앱이 턴뷰 카메라를 켰습니다 (ID8 · Layouts의 턴뷰 가운데): 지도 자리에 카메라가 나옵니다' : '';
+    : Car.tv ? '계기판 앱이 턴뷰 카메라를 켰습니다 (AK Cluster Plus · AK Cluster의 턴뷰 가운데): 지도 자리에 카메라가 나옵니다' : '';
   $('#mapPickRow').style.display = mapSrc === 'chairplay' ? '' : 'none';
   $('#mapPick').textContent = mapStream ? 'ChairPlay 창 다시 고르기' : 'ChairPlay 창 고르기';
   $('#mapPickNote').textContent = mapNote;
@@ -463,6 +463,14 @@ function paintAmbient() {
     });
   }
   segSync($('#ambSlotSeg'), a.slot);
+}
+/** (1.34.0) the held keys and the rows of M MODE and the wheel heating */
+function paintKeys() {
+  const k = Car.keys || {};
+  segSync($('#mModeSeg'), (Car.extra && Car.extra.mMode) || 'road');
+  segSync($('#wheelHeatSeg'), !!(Car.extra && Car.extra.wheelHeat));
+  $('#bcBtn').classList.toggle('on', !!k.bc);
+  $('#keyNote').textContent = k.cancel ? 'CANCEL 누르는 중' : k.bc ? 'BC 누르는 중' : '';
 }
 function seg(box, items, onPick) {
   box.replaceChildren(...items.map(([v, t]) => el('button', { textContent: t, 'data-v': String(v), on: { click: () => onPick(v) } })));
@@ -521,6 +529,14 @@ function buildCar() {
     });
     hud.addEventListener('dblclick', () => { if (document.body.classList.contains('real')) put(0, 0, true); });
   }
+  // (1.34.0) M MODE, the steering wheel heating, the BC button (held: down while the mouse or a finger is on it)
+  seg($('#mModeSeg'), [['road', 'ROAD'], ['sport', 'SPORT'], ['track', 'TRACK']], (v) => send({ t: 'extra', k: 'mMode', v }));
+  seg($('#wheelHeatSeg'), [[false, '열선 끔'], [true, '열선 켬']], (v) => send({ t: 'extra', k: 'wheelHeat', v }));
+  {
+    const bc = $('#bcBtn'), set = (down) => send({ t: 'key', k: 'bc', down });
+    bc.addEventListener('pointerdown', (e) => { bc.setPointerCapture(e.pointerId); set(true); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => bc.addEventListener(ev, () => set(false)));
+  }
   // (1.32.0) the ambient light's colour as BMW's menu sets it (Ambient config takes it as the driver's own)
   seg($('#ambSlotSeg'), Array.from({ length: 12 }, (_, i) => [i + 1, String(i + 1)]), (v) => send({ t: 'extra', k: 'ambSlot', v }));
   // (1.31.0) the engine's tests
@@ -573,7 +589,7 @@ Car.update = (m) => {
   // (a value being dragged here stays as the hand has it)
   Object.keys(m.v).forEach((k) => { if (!Car.els[k] || document.activeElement !== Car.els[k].r) Car.v[k] = m.v[k]; });
   Car.phase = m.phase; Car.kind = m.kind || 'petrol'; Car.kindFrom = m.kindFrom;
-  Car.indAt = m.indAt || 0; Car.knock = m.knock || null; Car.amb = m.amb || null; paintAmbient();      // (1.30.0: the turn signal's beat start, the knock test)
+  Car.indAt = m.indAt || 0; Car.knock = m.knock || null; Car.amb = m.amb || null; paintAmbient(); Car.keys = m.keys || null; paintKeys();      // (1.30.0: the turn signal's beat start, the knock test)
   syncCar();
   if (Adas) Adas.update(Car.extra, m.adas);
   if (Road) Road.update(Car.extra, m.road, Car.v && Car.v.speed);
@@ -638,7 +654,7 @@ const Cluster = (() => {
   const px = new Map();                // 'app/key' -> { rev, data: Uint8Array }
   const errors = new Set();
   let geo = { map: { x: 416, y: 120, w: 1088, h: 480 }, stripY: 646 };
-  const STRIP_TRIM = 18;          // (AK Cluster Layouts' STRIP_TRIM_MAX, AK Cluster ID8's Panel.STRIP_TRIM_MAX: the row above the gear's window)
+  const STRIP_TRIM = 18;          // (AK Cluster' STRIP_TRIM_MAX, AK Cluster Plus's Panel.STRIP_TRIM_MAX: the row above the gear's window)
   // where the map shows: its slot on the stock cluster; over a layout only in the layout's map window (map_window.js)
   let win = null, panelOn = false, lens = true;
   const mapRect = () => (panelOn ? win : geo.map);
@@ -646,7 +662,7 @@ const Cluster = (() => {
   // Layouts), else in its own slot under the apps' layers, as on the car - seen where an app leaves it open (AK Cluster
   // ID8's opening over the slot); the apps' own map layers still only where mapRect() says
   const picRect = () => win || (panelOn && !lens ? null : geo.map);
-  // (1.25.2) over a whole panel the slot shows only where AK Cluster ID8 opens over it; any other app (AK Cluster
+  // (1.25.2) over a whole panel the slot shows only where AK Cluster Plus opens over it; any other app (AK Cluster
   // Layouts with its centre off: the map given back, its layers over the slot) covers it - no map through their glass
   const b64 = (s) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
 
@@ -704,7 +720,7 @@ const Cluster = (() => {
           gl.enableVertexAttribArray(pr.aloc); gl.vertexAttribPointer(pr.aloc, 2, gl.FLOAT, false, 0, 0);
           gl.uniformMatrix4fv(pr.mvp, false, new Float32Array([2 * L.w / W, 0, 0, 0, 0, 2 * L.h / H, 0, 0, 0, 0, 1, 0, 2 * L.x / W - 1, 1 - 2 * (L.y + L.h) / H, 0, 1]));
           // (1.25.3) each layer its own values, as cluster-render keeps them: the layers of one shader share its program
-          // here, so a value the layer before set and this one does not (AK Cluster Layouts' cruise mark u_cc, sent to the
+          // here, so a value the layer before set and this one does not (AK Cluster' cruise mark u_cc, sent to the
           // speedometer only) goes back to 0 - else the next gauge of the same kind drew the speedometer's green mark
           const put = (l, w, v) => { if (w === 16) gl.uniformMatrix4fv(l, false, v); else if (w === 1) gl.uniform1fv(l, v); else if (w === 2) gl.uniform2fv(l, v); else if (w === 3) gl.uniform3fv(l, v); else gl.uniform4fv(l, v); };
           const was = pr.last || {}, now = {};
@@ -783,7 +799,7 @@ const Cluster = (() => {
     $('#clusterNote').style.display = 'none';
     $('#mock').style.display = $('#mockTop').style.display = panelOn ? 'none' : '';
     $('#map').classList.toggle('stock', !panelOn);       // (1.25.0: the stock cluster shows the slot's middle 746 of 1088)
-    // (the KOMBI draws its AUTO H under the apps' layers: over a layout only the layout's own word - AK Cluster Layouts' auto_hold.js -
+    // (the KOMBI draws its AUTO H under the apps' layers: over a layout only the layout's own word - AK Cluster' auto_hold.js -
     // shows, the stand-in light only on the stock cluster)
     const ah = document.querySelector('#telltaleView g[data-k="autoH"]'); if (ah) ah.style.display = panelOn ? 'none' : '';
     const used = new Set([...px.keys()]);
@@ -837,7 +853,7 @@ const Cluster = (() => {
   };
 })();
 
-/* ---------------- the real car's glass: what of the panel shows on the car (Cluster Layouts' layout_common.js) ----------------
+/* ---------------- the real car's glass: what of the panel shows on the car (AK Cluster' layout_common.js) ----------------
  * glass: the slanted top corners and the driver camera's cowl hide what is under them, as on the car;
  * guides: also the KOMBI's own places a layout keeps clear of (warning lights, gear and eDrive boxes, an M car's
  * boxes, the bottom strip, the map) */

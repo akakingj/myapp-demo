@@ -432,6 +432,9 @@ body.real #stage, body.real #cluster, body.real #hud2d, body.real #hudMock { ima
 .g20-night-ambient .amb { transition: color .2s linear, stroke .2s linear, opacity .2s linear; }
 .g20-night-ambient .amb.foot { color: #ffad72; }
 body.real:not(.scene-night) .g20-night-ambient.ours { opacity:.5; }
+/* (1.34.0) the BC button while held */
+#bcBtn.on { background: var(--on); color: #fff; }
+#wheelHeatSeg { display: inline-flex; margin-right: 6px; }
 .ambLights { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 2px; }
 .ambLights i { width:16px; height:10px; border-radius:3px; border:1px solid #0006; display:inline-block; }
 .ambLights i.ours { border-color:#fff; }

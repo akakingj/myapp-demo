@@ -9,7 +9,7 @@ const SIDE_KO = { right: '오른쪽', overhead: '머리 위', left: '왼쪽', si
 const XS = [[30, '30 m'], [60, '60 m'], [100, '100 m']];
 const DRIVES = [['off', '끔'], ['cam', '고정식 카메라'], ['section', '구간 단속'], ['child', '어린이 보호구역'], ['bump', '과속방지턱'], ['light', '신호등']];
 
-// (1.18.0) several in one event, as the car sends two on one pole: 3 at most (AK HUD Info shows 3; AK Cluster Layouts
+// (1.18.0) several in one event, as the car sends two on one pole: 3 at most (AK HUD Info shows 3; AK Cluster
 // and ID8 2 - the first ones), each with the place and distance chosen when it was picked
 const MAX_TOGETHER = 3;
 let NAME = {};

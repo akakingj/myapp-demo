@@ -56,7 +56,7 @@ if (process.platform === 'win32') {
 /* ---------------- the car: the panel's values ---------------- */
 // (kit/tools/hu-stub.js feeds the car's main signals itself, from the server's {t:'sig'}; the ones it has no feed for
 // go here through its signals stub: hu.feed, the head unit object it makes - found as the EventEmitter that has it)
-let VEH = null, vehAt = 0, lightKey = '', lightAt = 0;
+let VEH = null, vehAt = 0, lightKey = '', lightAt = 0, stalkSent = -1, stalkAt = 0;
 const emitters = [];
 // the turn signal lever / the function blinking (indicators.js in Cluster Info, hud-signals.js in Redline)
 const IND = { off: ['BLINKEN_AUS', 'BLINKEN_AUS'], left: ['DAUER_BLINKEN_LINKS_EIN', 'DAUERBLINKEN_LINKS'],
@@ -69,6 +69,14 @@ process.on('message', (m) => {
     const feed = huFeed();
     if (!feed) return;
     try {
+        // (1.34.0) the left stalk's switches (Light IndicatorSteeringColumn / Complete, operationColumnStalks): bit 64 while
+        // BC is held (Engine Config's bc_hold.js), at once when it changes and every second
+        const stalk = VEH.keys && VEH.keys.bc ? 64 : 0;
+        if (stalk !== stalkSent || Date.now() - stalkAt > 1000) {
+            stalkSent = stalk; stalkAt = Date.now();
+            feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: stalk });
+            feed('de.bmw.body.Light', 'IndicatorSteeringColumnComplete', { operationColumnStalks: stalk });
+        }
         // the sport display's boost (FES): hundredths of a bar over atmosphere (Cluster Info's BOOST, Redline's)
         if (typeof VEH.boostActual === 'number') feed('de.bmw.infotainment.drivingexcitement.FES', 'statusSwitchDriveDynamicSport2', { displayBoostPressure: Math.max(0, Math.min(253, Math.round(VEH.boostActual * 100))) });
         // the turn signals (Light.StatusFunctionsIndicators / 2: Cluster Info's and Redline's HUD arrows, Ambient config) and
@@ -82,7 +90,7 @@ process.on('message', (m) => {
             feed('de.bmw.body.Light', 'StatusFunctionsIndicators2', v);
             feed('de.bmw.infotainment.vehicle.Vehicle', 'statusDayNightChangeOver', { dayNightChangeOver: VEH.night ? 'NACHT' : 'TAG' });
         }
-        // the selected gear (AK Cluster ID8's gear): when it changes, as the car sends it, and every second
+        // the selected gear (AK Cluster Plus's gear): when it changes, as the car sends it, and every second
         const sel = selectOf(VEH);
         if (sel && (sel !== selSent || now - selAt > 1000)) {
             selSent = sel; selAt = now;
@@ -110,13 +118,13 @@ setInterval(() => {
     try { feed('de.bmw.infotainment.vehicle.CDS2', 'statusIndicate', { statusIndicateDirection: v }); } catch (e) { /* an app without it */ }
 }, 15).unref();
 /* ---------------- (1.16.0) the front camera: the road users, the light ahead, the car ahead (demo/adas.js's world) ----------------
-   As AK Cluster Layouts' adas_feed.js reads them (the owner's drives of Nov 29 2026): ObjectRecognition's
+   As AK Cluster' adas_feed.js reads them (the owner's drives of Nov 29 2026): ObjectRecognition's
    objectRecognitionInfo[] and ObjectPosition's objectPositionInfo[] in the same order (paired by place), positionX m
    ahead, positionY m to the LEFT; the light's colour 0 red, 2 green, 3 yellow (ID 63 colour 15: none), trafficLightArrow 1
    the left-turn arrow lit (1.20.0, as drives on the car showed: with red or green); the car ahead
    by its object ID (255: none). Each veh message: about 20 a second, as the car's 18. */
 const OBJ_IF = 'de.bmw.environmentalmodel.ObjectRecognitionFrontCamera2', TL_IF = 'de.bmw.environmentalmodel.TrafficLightRecognitionFrontCameraLegacy', GAP_IF = 'de.bmw.dass.GapVehicleAhead';
-/* (1.20.0) the camera's lanes, as AK Cluster Layouts' adas_lanes.js reads them (its test's fields, the drives of Nov 29
+/* (1.20.0) the camera's lanes, as AK Cluster' adas_lanes.js reads them (its test's fields, the drives of Nov 29
    2026): laneRecognitionFront.widthEgoLane (m); laneBoundaryFront[] { existenceProbability, pointSegment1.y (m, + left),
    horizontalCurvatureSegment1 (1/m, + left), curvatureChangeSegment1, headingAngleSegment1, viewRange };
    laneBoundaryPropertiesFront[].typeInfo.type (DASHED, SOLID) in the same order; about 16 - 18 a second (here each veh
@@ -218,6 +226,13 @@ function eventSignals(sig) {
             if (proxy && proxy.__demoList) return method === 'queryContent' ? Promise.resolve(eventList()) : Promise.reject(new Error('demo: ' + method + ' not here'));
             return typeof sig.call === 'function' ? sig.call(proxy, method, ...a) : Promise.reject(new Error('emulator: no SOME/IP'));
         },
+        // (1.34.0) what a service's catalog has (the stub has none): the light service's left stalk switches, as on the
+        // owner's car, so an app that looks before it reads (Engine Config's bc_hold.js) finds them
+        loadConfig(iface, ...a) {
+            if (iface === 'de.bmw.body.Light') return { iface, fields: { IndicatorSteeringColumn: { type: 's' }, IndicatorSteeringColumnComplete: { type: 's' },
+                StatusFunctionsIndicators: { type: 's' }, StatusFunctionsIndicators2: { type: 's' } } };
+            return typeof sig.loadConfig === 'function' ? sig.loadConfig(iface, ...a) : null;
+        },
         // (1.32.0) the ambient light's colour slot set (BMW's menu: FARBAUSWAHL_n), to the server; its status comes back
         set(proxy, field, value, ...a) {
             if (proxy && proxy.__demoIface === LIGHT_IF && field === 'ambientLightInteriorColour') {
@@ -269,7 +284,7 @@ function wrapFeed(mod) {
     Object.defineProperty(startFeed, '__demoFeed', { value: true });
     return Object.assign({}, mod, { startFeed });
 }
-/* The car's slower signals, as the car hands them over (raw values, as kit/runtime/car.js and AK Cluster ID8's
+/* The car's slower signals, as the car hands them over (raw values, as kit/runtime/car.js and AK Cluster Plus's
    src/car/vehicle.js read them), once a second from the panel: the cluster's time and trip computer, the outside
    temperature, the drive mode, the drive battery, the engine's kind (the selected gear: above, when it changes). (Apps on data.js have them from the panel already.) */
 let slowAt = 0, selSent = 0, selAt = 0;
@@ -283,6 +298,18 @@ const PHEV_MODES = { COMFORT: 'PHEV_HYBRID_STANDARD', SPORT: 'PHEV_SPORT_STANDAR
 const TANK_L = 59, ODO_KM = 12345, AVG_L100 = 8.4;
 function slowSignals(feed, v) {
     const num = (x) => typeof x === 'number' && isFinite(x);
+    // (1.34.0) the car's own state (VehicleCondition, both copies: kit/runtime/condition.js): ready to drive (FAHREN, 10)
+    // while the engine runs, else the ignition on (PRUEFEN_ANALYSE_DIAGNOSE, 7) - the demo car is never locked and left
+    const cond = { statusConditionVehicle: (num(v.rpm) && v.rpm > 0) || (num(v.speed) && v.speed > 0) ? 'FAHREN' : 'PRUEFEN_ANALYSE_DIAGNOSE' };
+    feed('de.bmw.infrastructure.VehicleCondition', 'VehicleCondition', cond);
+    feed('de.bmw.infrastructure.VehicleCondition', 'vehicleConditionNoCrc', cond);
+    // (1.34.0) the steering wheel heating (SteeringWheelClimate heatingState: its 'heating', AK Cluster's / Plus's light
+    // over AUTO H) and M MODE (MDrive controlDisplayMSystems: the CID's card MODE1_INFO road / MODE2_INFO sport, the
+    // driving mode FAHRMODUS_3_DEFAULT track, as Redline's m-mode.js and AK HUD Info read it)
+    feed('de.bmw.body.steeringwheelcomfort.SteeringWheelClimate', 'heatingState', { heating: !!v.wheelHeat });
+    if (v.mMode) feed('de.bmw.infotainment.misc.MDrive', 'controlDisplayMSystems', {
+        controlDisplayCID: v.mMode === 'sport' ? 'MODE2_INFO' : v.mMode === 'road' ? 'MODE1_INFO' : 0,
+        controlDisplayDrivingMode: v.mMode === 'track' ? 'FAHRMODUS_3_DEFAULT' : 0 });
     // (1.32.0) the ambient light's colour slot (BMW's menu), as the car reports it: Ambient config's driver's colour
     if (v.amb && num(v.amb.slot)) feed(LIGHT_IF, 'statusAmbientLightInteriorColour', { statusMenuAmbientePanoramicRoofInteriorLighting: 'FARBAUSWAHL_' + v.amb.slot });
     const d = new Date();
@@ -305,9 +332,9 @@ function slowSignals(feed, v) {
     // the engine's kind (kit/runtime/engine.js reads it for its Auto: petrol or diesel; a plug-in hybrid's: HYBRIDMOTOR)
     if (v.typeEngine) feed('de.bmw.infotainment.vehicle.Vehicle2', 'statusVehiclePartType', { typeEngine: v.typeEngine });
     if (mode) feed('de.bmw.infotainment.drivingexcitement.FES', 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: mode });
-    // the gearbox's programme (AK Cluster Layouts', Centre's and HUD Info's D / S / M letter): S and M as the car names them, else D
+    // the gearbox's programme (AK Cluster', Centre's and HUD Info's D / S / M letter): S and M as the car names them, else D
     feed('de.bmw.infotainment.misc.MDrive', 'dataDisplayGearbox', { displayProgramGearbox: v.stage === 'S' ? 'S_MINUS_PROGRAMM' : v.stage === 'M' ? 'M_MINUS_PROGRAMM' : 0 });
-    // Auto Hold's state (AK Cluster Layouts' AUTO H at the KOMBI's place): off, on, holding the car
+    // Auto Hold's state (AK Cluster' AUTO H at the KOMBI's place): off, on, holding the car
     const AH = ['AUTOH_NICHT_AKTIVIERT', 'AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG_NICHT', 'AUTOH_AKTIVIERT_UND_HAELT_FAHRZEUG'];
     feed('de.bmw.chassis.VehicleStabilizationManagement', 'StandStillFunction', { statusAutoH: AH[v.autoHold | 0] || AH[0] });
     // (1.28.3) the tyres as the car's TPMS sends them (AK HUD Info's tyre widget, rl_tyres.js): pressures in 0.1 bar,
@@ -320,11 +347,11 @@ function slowSignals(feed, v) {
         feed(TPMS, 'statusTyreTemperature', each('actualValueTemperatureTyre', v.tyres.t, (c) => Math.round(c + 40)));
     }
     // the speed limit and the cruise control as the head-up display gets them (DisplayDataServer.functionalLibraryData:
-    // AK Cluster Layouts' and AK Cluster ID8's speed limit sign, Layouts' cruise set speed). The car fills
+    // AK Cluster' and AK Cluster Plus's speed limit sign, Layouts' cruise set speed). The car fills
     // vSLISpeedValue (km/h / 5) only for a limit Speed Limit Assist has taken (ldmAdditionalSign TAKEOVER_SET) while the
     // limiter or the cruise control is on: the panel's sign is given as taken, by the limiter (on while a sign is set)
     const lim = num(v.limit) && v.limit >= 5 && v.limit <= 150 ? Math.round(v.limit / 5) : 0, set = num(v.assist) && v.assist > 0 ? Math.round(v.assist) : 0;
-    // (1.16.0) the driving assistant as the owner's drives of Nov 29 2026 named it (AK Cluster Layouts' adas_assist.js):
+    // (1.16.0) the driving assistant as the owner's drives of Nov 29 2026 named it (AK Cluster' adas_assist.js):
     // the cruise control on with a set speed or the steering assist on; the steering assist's wheel and our lane's lines
     const stw = v.adas && v.adas.stw || 'off', accOn = set > 0 || stw !== 'off';
     const STW = { off: 'LDM_STW_OFF', green: 'LDM_STW_GREEN', yellow: 'LDM_STW_YELLOW', red: 'LDM_STW_RED' };
@@ -455,7 +482,7 @@ function snapshot() {
         });
     });
     // (1.22.0) the map's window an app hosts the map in (cluster-render's host('panel', { target: 'map', ... }): AK
-    // Cluster Layouts' map_host.js, Waze's frame since 0.60) - the page puts the map's picture there; none while not shown
+    // AK Cluster' map_host.js, Waze's frame since 0.60) - the page puts the map's picture there; none while not shown
     let mapHost = null;
     clients.forEach((c) => {
         const h = !c.closed && c.layerHosts && c.layerHosts.get('map');
@@ -469,12 +496,20 @@ function snapshot() {
 }
 setInterval(snapshot, 33).unref();
 
-/* ---------------- the engine unit (AK Cluster ID8, Redline, AK HUD Info) ---------------- */
+/* ---------------- the engine unit (AK Cluster Plus, Redline, AK HUD Info) ---------------- */
 // (their readings the bus does not carry are asked of the engine unit, UDS 22, through the kit's read-only link:
 // ID8's src/car/engine.js, Redline's and HUD Info's knock.js / dme_values.js. Here the panel answers the first
 // identifier of each, as the car's DME would; every other one, and anything but a read, is refused. Only in those
 // apps' processes: the others keep their own demo. 1.30.0: Redline and HUD Info too, for the knock test.)
-const ID8 = process.argv.some((a) => /akakingj_cluster_id8|akakingj_cluster_info|[\\/]redline([\\/]|$)/.test(a));
+const ID8 = process.argv.some((a) => /akakingj_cluster_id8|akakingj_cluster_info|[\\/]redline([\\/]|$)|live_adjustments/.test(a));
+/** (1.34.0) the body controller (0x40) as a BDC_G05: its index (F150) and the steering wheel's MFL keys (E4B4
+ *  LENKRAD_MFL_TASTEN, 18 bytes, STAT_FGR_OFF at 5: the cruise control's Cancel, 01 while held); D081 (a BDC_G11's)
+ *  refused, as on a G05 BDC. For Engine Config's steering wheel shortcut (cancel_hold.js). */
+function bdcReply(did) {
+    if (did === 0xF150) return [0x0F, 0x26, 0x80];
+    if (did === 0xE4B4) { const b = new Array(18).fill(0); b[5] = VEH && VEH.keys && VEH.keys.cancel ? 1 : 0; return b; }
+    return null;
+}
 const AMB_HPA = 1013;
 function dmeReply(did) {
     const v = fresh() ? VEH : {}, on = (typeof v.rpm === 'number' ? v.rpm : 800) > 400;
@@ -495,11 +530,25 @@ function demoDiag(mod) {
         constructor() { this.misses = {}; }
         async init() { return this; }
         get available() { return true; }
+        get ready() { return true; }
+        get busy() { return false; }
+        silent() { return false; }
         wake() { this.misses = {}; }
         cancel() {}
+        on() { return this; }
+        // (1.34.0) kit/runtime/readonly-diag.js read / readMany: one or several 22 identifiers (Engine Config's wheel hold)
+        read(ecu, did, ms) { return this.readMany(ecu, [did], ms); }
+        async readMany(ecu, dids) {
+            const out = [0x62];
+            for (const did of dids) {
+                const r = ecu === 0x12 ? dmeReply(did) : ecu === 0x40 ? bdcReply(did) : null;
+                if (r) out.push((did >> 8) & 0xFF, did & 0xFF, ...r);
+            }
+            return out.length > 1 ? out : [0x7F, 0x22, 0x31];
+        }
         async physical(ecu, sid, data) {
             const did = sid === 0x22 && data && data.length >= 2 ? (data[0] << 8) | data[1] : -1;
-            const r = ecu === 0x12 && did >= 0 ? dmeReply(did) : null;
+            const r = ecu === 0x12 && did >= 0 ? dmeReply(did) : ecu === 0x40 && did >= 0 ? bdcReply(did) : null;
             return r ? [0x62, data[0], data[1]].concat(r) : [0x7F, sid, 0x31];
         }
     }

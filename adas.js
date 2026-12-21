@@ -1,7 +1,7 @@
 'use strict';
 /**
  * demo/adas.js - the road users the car's front camera sees, as the MGU demo makes them (1.16.0): where each is, what
- * it is, and how it moves, for AK Cluster Layouts' ADAS look (adas_feed.js) to read as the car's own signals -
+ * it is, and how it moves, for AK Cluster' ADAS look (adas_feed.js) to read as the car's own signals -
  * demo/preload.js sends them as the camera's events (ObjectRecognitionFrontCamera2: ObjectRecognition and
  * ObjectPosition, about 20 a second), the traffic light ahead (TrafficLightRecognitionFrontCameraLegacy) and the
  * driving assistant's car ahead (GapVehicleAhead DataFrontVehicle).

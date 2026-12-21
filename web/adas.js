@@ -1,7 +1,7 @@
 // adas.js - the panel's road from above (1.16.0): the road users the car's front camera sees, as the demo sends them to
 // the apps (demo/adas.js on the server, demo/preload.js as the camera's events) - cars, trucks, motorbikes, cyclists,
 // people, where they are (m to the right of our lane's middle, m ahead of our car's back), how they move; the light
-// ahead and the steering assist. Placed by hand (add, drag, take away) or the demo's own scene. AK Cluster Layouts'
+// ahead and the steering assist. Placed by hand (add, drag, take away) or the demo's own scene. AK Cluster'
 // ADAS look on the cluster then shows how it reads them (its Settings > ADAS: the camera's road users on).
 const FONT = 'Segoe UI, "Malgun Gothic", Arial, sans-serif';
 const LANE = 3.5, LAT = 9.5, Z0 = -12, Z1 = 90;

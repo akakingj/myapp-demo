@@ -274,6 +274,16 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
       } else return;
       key.classList.add('hit'); setTimeout(() => key.classList.remove('hit'), 220);
     };
+    // (1.34.0) RES / CANCEL held: the body controller reports Cancel down while it is (Engine Config's steering wheel
+    // shortcut holds it 1.5 - 4 s); a hold of more than 0.6 s is only that, not a press (no resume, no cancel)
+    {
+      const res = wheelCard.querySelector('[data-cruise="resume"]');
+      let downAt = 0, held = false;
+      const up = () => { if (downAt) { send({ t: 'key', k: 'cancel', down: false }); held = Date.now() - downAt > 600; downAt = 0; } };
+      res.addEventListener('pointerdown', (e) => { downAt = Date.now(); held = false; res.setPointerCapture(e.pointerId); send({ t: 'key', k: 'cancel', down: true }); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => res.addEventListener(ev, up));
+      res.addEventListener('click', (e) => { if (held) { held = false; e.stopImmediatePropagation(); } }, true);
+    }
     cruiseKeys.forEach(key => {
       key.addEventListener('click', e => keyAction(key, e.shiftKey));
       key.addEventListener('keydown', e => {

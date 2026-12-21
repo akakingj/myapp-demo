@@ -158,6 +158,17 @@ styles=none
 - **차량 종류**: 가솔린 · 디젤 · M · 하이브리드. 종류에 맞게 rpm, 변속, 부스트 등이 달라집니다.
   - 앱들이 함께 읽는 차량 공통 설정(`/dev/shm/car-profile.json`)의 엔진 값과 같습니다.
 - **기어 · 주행 모드 · 방향지시등(끔 / 왼쪽 / 오른쪽 / 비상등) · 낮 / 밤(조도 센서)**: 차의 신호(Light 등)로 나갑니다.
+- **M MODE** (ROAD · SPORT · TRACK): M 차의 M 버튼처럼 `MDrive.controlDisplayMSystems`를 보냅니다(ROAD: CID 카드
+  `MODE1_INFO`, SPORT: `MODE2_INFO`, TRACK: 주행 모드 `FAHRMODUS_3_DEFAULT`). Redline · AK HUD Info의 M MODE HUD를 봅니다
+  (Redline: 설정 > Enable M mode in HUD).
+- **핸들 열선 끔 · 켬**: `SteeringWheelClimate.heatingState`(`{ heating }`). AK Cluster · AK Cluster Plus가 AUTO H 위에 핸들 열선 불을
+  켭니다.
+- **BC 버튼**: 누르고 있는 동안 왼쪽 스토크의 BC가 눌린 것으로 보냅니다(`Light.IndicatorSteeringColumn` · `Complete`의
+  `operationColumnStalks` 64). Engine Config의 핸들 단축(BC버튼)을 시험합니다. 핸들 그림의 RES/CANCEL은 아래
+  **운전석**을 보세요.
+  - 단축이 한 일(`/dev/shm/live_adjustments/flap.json`)은 데모 폴더로 가서 AK HUD Info가 HUD에 2초 보여 줍니다.
+  - 데모 차는 시동이 걸려 있으면(rpm · 속도) 주행 준비(`VehicleCondition` `FAHREN`, 10), 아니면 점화 켜짐(7)을 보냅니다. 핸들 단축은
+    점화가 켜져 있을 때만 차체 제어기(BDC)를 읽습니다.
 - **AK Blind Spot 측면 카메라**: AK Blind Spot이 D에서 깜빡이를 켜면 그쪽 측면 카메라를 계기판 지도 자리에 띄우는 것을 데모에서
   봅니다. 차에 있어야 하는 두 가지를 그 앱 프로세스에서만 데모가 흉내 냅니다.
   - **카메라 장치**: `ICAM2Proxy`(clientAttach · changeState · clientDetach)와 `XView3D`(changePerspective). 요청한 상태를 약 150 ms
@@ -178,7 +189,7 @@ styles=none
     쓰는 동안만 흐리게 보입니다. 패널에 19개 조명의 지금 색이 작은 칸으로 나옵니다(흰 테두리: 앱이 쓴 색).
 - **엔진 시험**:
   - **노킹 2초**: 엔진 ECU(DME)가 노킹 보정을 알리는 것처럼 점화 지각 3°와 노킹 감지를 1초, 1.5°를 1초 답합니다(UDS 22의 `554C` ·
-    `4A36`). 데모가 진단 읽기(`readonly-diag.js`)에 ECU 대신 답하는 앱(AK Cluster Plus(예전 AK Cluster ID8), Redline, AK HUD Info)에서만 들어갑니다.
+    `4A36`). 데모가 진단 읽기(`readonly-diag.js`)에 ECU 대신 답하는 앱(AK Cluster Plus(예전 AK Cluster ID8), Redline, AK HUD Info, Engine Config)에서만 들어갑니다.
   - **리미터 치기**: 자동 주행으로 바꾸고 기어를 잡은 채 풀가속으로 레브 리미터(가솔린 7,000 · 디젤 5,000 · M 7,200 · 하이브리드
     6,500 rpm)에 닿아, 연료 차단처럼 150 rpm씩 초당 6번 튑니다. 한 번 발을 뗐다 다시 닿은 뒤 변속합니다. 버튼 옆에 지금 rpm과 단이
     나옵니다.
@@ -341,6 +352,9 @@ ChairPlay의 코드는 쓰지 않습니다.
     | 차간거리 | 1 → 2 → 3 → 4 → 1단계, Shift+클릭은 거꾸로 |
 
     - LIM과 오른쪽 스포크 버튼은 그림뿐입니다. 패널의 크루즈 · 조향 보조와 같은 값입니다.
+    - **RES/CANCEL 누르고 있기**: 누르고 있는 동안 차체 제어기(BDC)가 Cancel 눌림을 알리는 것처럼 답합니다(UDS 22 `E4B4`,
+      BDC_G05의 `STAT_FGR_OFF`; BDC는 `D081`을 거절하고 `E4B4`로 답함). 0.6초 넘게 누르고 있으면 크루즈 다시 시작 · 해제는
+      하지 않습니다. Engine Config의 핸들 단축(CANCEL버튼, 누르는 시간 1.5 – 4초: 배기 플랩 · xDrive)을 시험합니다.
 - **페달**: 누르고 아래로 끌수록 깊게 밟고, 놓으면 돌아옵니다. 가속 페달은 페달 · 스로틀 값을, 브레이크는 종G를 바꿉니다.
 - **센터 콘솔 · 기어**:
   - 기어 레버는 차처럼 밀었다 놓으면 돌아옵니다. 앞으로 D→N→R, 왼쪽으로 S/M, 레버 위 **P**는 주차입니다.
@@ -353,6 +367,8 @@ ChairPlay의 코드는 쓰지 않습니다.
 
 **앱 저장소** (`apps`): idrive7-apps 형식이어야 합니다.
 - 앱은 `apps/<id>/app.json`과 그 코드로 되어 있습니다.
+- 앱 이름은 app.json의 이름 그대로(영어) 보입니다. 차의 앱 목록 · 설치된 앱처럼 어느 언어든 영어이고, 화면 · 설정 글자는
+  한국어입니다(AK Cluster Layouts → AK Cluster, AK Cluster Centre → AK Centre, AK Cluster ID8 → AK Cluster Plus).
 - 빌드는 `kit/tools/build.py --preview-only --language ko`로 하고, 실행은 그 저장소의 `kit/tools/hu-stub.js`로 합니다.
 - 중앙 화면의 그리기 엔진(`kit/emu/web/gfx`)도 그 저장소의 것을 씁니다.
 

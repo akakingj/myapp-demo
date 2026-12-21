@@ -15,7 +15,7 @@ export function makeMapView({ cv, get }) {
   const c = cv.getContext('2d');
   const S = { odo: 0, lastT: 0, kind: null };
   let W = 1088, H = 480, k = 1;
-  // (what is seen of the slot: the stock cluster its middle 746 of 1088; AK Cluster Layouts' window between the round dials,
+  // (what is seen of the slot: the stock cluster its middle 746 of 1088; AK Cluster' window between the round dials,
   // about its middle half, under the driver camera's cover at the top middle - the readings stay in there, clear of the top)
   const VX0 = () => W * 0.25, VX1 = () => W * 0.75, VTOP = () => H * 0.16;
 

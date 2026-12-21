@@ -10,7 +10,7 @@
  *     it (their GLSL, WebGL)
  *   - one car for every app: an automatic drive or your own values (the panel), and each app's settings
  *
- *   node server.js --apps <apps repository> [--cluster <cluster apps repository>] [--styles <AK Cluster ID8's repository>]
+ *   node server.js --apps <apps repository> [--cluster <cluster apps repository>] [--styles <AK Cluster Plus's repository>]
  *                  [--data <folder>] [--port 8077] [--no-open]
  *   (Windows: launcher/mgu_demo.bat, which fetches the newest code of the demo and of the repositories you chose first)
  *   (1.24.0: a repository of its own; the apps repository given with --apps - beside it as before when the demo sits in
@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.33.0';
+const DEMO_VERSION = '1.34.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -67,7 +67,7 @@ const B = (() => {
     const c = [o, process.env.DEMO_CLUSTER].filter(Boolean).map((p) => path.resolve(p));
     return c.find((p) => fs.existsSync(path.join(p, 'apps')) && fs.existsSync(path.join(p, 'tools', 'mgu', 'stage.js'))) || null;
 })();
-/** AK Cluster ID8's repository (optional): --styles or DEMO_STYLES. Only its app akakingj_cluster_id8 is listed (any
+/** AK Cluster Plus's repository (optional): --styles or DEMO_STYLES. Only its app akakingj_cluster_id8 is listed (any
  *  other folder there is not run); it is built with its own kit and run with the apps repository's hu-stub.js (the same
  *  MGU App Kit). Without it the demo runs without that app. */
 const STYLES_APP = 'akakingj_cluster_id8';
@@ -86,7 +86,7 @@ const setHosts = () => { HOSTS = ['localhost:' + PORT, '127.0.0.1:' + PORT]; };
 setHosts();
 // the renderer's socket: a named pipe on Windows (demo/preload.js lets kit/renderd.js take it)
 const SOCK = process.platform === 'win32' ? '\\\\.\\pipe\\mgu-demo-' + process.pid : path.join(os.tmpdir(), 'mgu-demo-' + process.pid + '.sock');
-// (1.25.0) Turn View's control socket, as the apps reach it (TURNVIEW_CTL: AK Cluster ID8's centre.js reads it so)
+// (1.25.0) Turn View's control socket, as the apps reach it (TURNVIEW_CTL: AK Cluster Plus's centre.js reads it so)
 const TV_SOCK = process.platform === 'win32' ? '\\\\.\\pipe\\mgu-demo-tv-' + process.pid : path.join(os.tmpdir(), 'mgu-demo-tv-' + process.pid + '.sock');
 const MAX_MSG = 24 << 20;                       // a bigger message ends the connection (PROTOCOL.md "Framing")
 const PAGE_BEHIND = 8 << 20, PAGE_GONE = 64 << 20;   // bytes queued to a page: frames wait for it / it is closed
@@ -103,23 +103,23 @@ const PY = (() => {
     return null;
 })();
 
-/* ---------------- the apps: both repositories ---------------- */
-const koOf = (root) => { try { return JSON.parse(fs.readFileSync(path.join(root, 'kit', 'runtime', 'locales', 'ko.json'), 'utf8')); } catch (e) { return {}; } };
+/* ---------------- the apps: both repositories ----------------
+   (1.34.0) each app by its own name, as app.json has it: English in every language, as the car's list and the installed
+   app show it (the owner's, 2026-12-21: "한글이든 뭐든 스토어 및 설치 앱 이름 자체는 영어로 해라"; kit/runtime/i18n.js) */
 let REG = {};
 function scanApps() {
     const reg = {};
     [[A, 'A'], [B, 'B'], [C, 'C']].forEach(([root, repo]) => {
         if (!root) return;
-        const ko = koOf(root);
         let dirs = [];
         try { dirs = fs.readdirSync(path.join(root, 'apps')); } catch (e) { return; }
         dirs.forEach((id) => {
             if (repo === 'B' && !/^akakingj_/.test(id)) return;        // (the cluster repository: the AK apps only)
-            if (repo === 'C' && id !== STYLES_APP) return;   // (its one app: AK Cluster ID8)
+            if (repo === 'C' && id !== STYLES_APP) return;   // (its one app: AK Cluster Plus)
             if (reg[id]) return;
             let j;
             try { j = JSON.parse(fs.readFileSync(path.join(root, 'apps', id, 'app.json'), 'utf8')); } catch (e) { return; }
-            reg[id] = { id, root, repo, title: ko[j.title] || j.title || id, version: j.version || '', auto: !!(j.autostart || j.startType === 'autostart'),
+            reg[id] = { id, root, repo, title: j.title || id, version: j.version || '', auto: !!(j.autostart || j.startType === 'autostart'),
                 hasDemo: (j.settings || []).some((s) => s.key === 'demo'), hasShow: (j.settings || []).some((s) => s.key === 'show') };
         });
     });
@@ -146,7 +146,7 @@ function buildApp(id) {
         }));
     }
     if (!PY) return Promise.resolve({ error: 'Python 3 was not found: the apps repository\'s apps are built with kit/tools/build.py.\nInstall Python 3 (python.org, "Add to PATH") and start the demo again.' });
-    // (AK Cluster ID8: its own kit/tools/build.py in its own tree, in Korean as the Store builds it)
+    // (AK Cluster Plus: its own kit/tools/build.py in its own tree, in Korean as the Store builds it)
     const root = a.repo === 'C' ? C : A, lang = ['--language', 'ko'];
     return new Promise((res) => {
         let out = '';
@@ -158,7 +158,7 @@ function buildApp(id) {
     });
 }
 
-/** first run of an app here: the car's data (setting "demo" Auto), and the AK Cluster Layouts shown on the cluster */
+/** first run of an app here: the car's data (setting "demo" Auto), and the AK Cluster shown on the cluster */
 function seedSettings(id, dir) {
     const f = path.join(dir, 'settings.json');
     if (fs.existsSync(f)) return;
@@ -356,9 +356,9 @@ function sourcesInfo() {
         // (1.24.0: named by the repository the launcher fetched it from, else by its folder)
         return Object.assign({}, s, { name: s.repo || (root ? path.basename(root) : name) });
     };
-    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster ID8')] : []);
+    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster Plus')] : []);
 }
-/** the cluster's glass as the car shows it, from Cluster Layouts' layout_common.js (its own measurements of the car):
+/** the cluster's glass as the car shows it, from AK Cluster' layout_common.js (its own measurements of the car):
  *  the map's place, the car's bottom strip, the driver camera's cowl, the slanted top corners, the stock warning
  *  lights, the KOMBI's dark boxes (gear readout, eDrive, an M car's two) */
 function clusterGeometry() {
@@ -749,6 +749,11 @@ function onPage(ws, m) {
     // the car (demo/preload.js gives it to every app): the automatic drive or the panel's values
     // (1.31.0) the engine's tests: a knock (the engine unit's knock retard and flag, demo/preload.js answers them as the
     // DME does), the rev limiter (a full-throttle pull to the cut in a held gear, twice, then the upshift)
+    // (1.34.0) the steering wheel's keys held: Cancel (its RES / CANCEL key, the body controller reports it) and the left
+    // stalk's BC button (the light service's stalk switches): Engine Config's steering wheel shortcut holds one of them
+    case 'key': if ((m.k === 'cancel' || m.k === 'bc') && typeof m.down === 'boolean' && Veh.keys[m.k] !== m.down) {
+        Veh.keys[m.k] = m.down; toPages(vehMsg()); vehSend();
+    } break;
     case 'knock': Veh.knockAt = Date.now(); appLog('info', 'demo: knock (2 s)'); toPages(vehMsg()); break;
     case 'limiter': {
         const K = KINDS[kindNow()];
@@ -802,12 +807,12 @@ function onPage(ws, m) {
         Veh.extra.adas = ADAS.apply(Veh.extra.adas, m);
         toPages(vehMsg());
         break;
-    // (1.16.0) AK Cluster Layouts on the cluster in its ADAS look, the camera's road users on (its Settings > ADAS)
+    // (1.16.0) AK Cluster on the cluster in its ADAS look, the camera's road users on (its Settings > ADAS)
     case 'adasView':
         [['layout', 'adas'], ['adasLive', 'on'], ['show', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
-        appLog('info', 'demo: AK Cluster Layouts: ADAS look, the camera\'s road users on');
+        appLog('info', 'demo: AK Cluster: ADAS look, the camera\'s road users on');
         break;
-    // (1.22.0) the map on the cluster: AK Cluster Layouts' Waze centre (a round-dial layout - 20's if it has none), the map's
+    // (1.22.0) the map on the cluster: AK Cluster' Waze centre (a round-dial layout - 20's if it has none), the map's
     // place on the cluster, for Waze's stand-in or ChairPlay's window
     case 'mapView': {
         const L = 'akakingj_cluster_layouts';
@@ -817,7 +822,7 @@ function onPage(ws, m) {
         if (cur && ROUND.indexOf(cur) < 0) setIn(L, 'layout', 'analog_sport');
         [['show', 'on'], ['centre', 'map']].forEach(([k, v]) => setIn(L, k, v));
         Veh.extra.waze = 'cluster'; writeWaze(); vehSend(); toPages(vehMsg());
-        appLog('info', 'demo: AK Cluster Layouts: the map between the round dials (Waze centre), the map on the cluster');
+        appLog('info', 'demo: AK Cluster: the map between the round dials (Waze centre), the map on the cluster');
         break;
     }
     // (1.17.0) the road's signs and the public lists' drive (demo/road.js)
@@ -836,6 +841,8 @@ function onPage(ws, m) {
         if (m.k === 'odo' && !(Number.isFinite(m.v) && m.v >= 0 && m.v < 2000000)) break;
         if (m.k === 'trip' && !(Number.isFinite(m.v) && (m.v === -1 || (m.v >= 0 && m.v < 2000000)))) break;
         if (m.k === 'tripMin' && !(Number.isInteger(m.v) && m.v >= 0 && m.v < 60000)) break;
+        // (1.34.0) the steering wheel heating (on / off) and M MODE (an M car's ROAD / SPORT / TRACK)
+        if (m.k === 'mMode' && ['road', 'sport', 'track'].indexOf(m.v) < 0) break;
         // (1.32.0) the ambient light's colour slot, as BMW's menu (FARBAUSWAHL_1..12)
         if (m.k === 'ambSlot' && !(Number.isInteger(m.v) && m.v >= 1 && m.v <= AMB_SLOTS)) break;
         if (m.k === 'odo' || m.k === 'trip') m.v = m.v === -1 ? -1 : Math.round(m.v * 10) / 10;
@@ -1040,7 +1047,7 @@ const VEH0 = { pedal: 0, throttle: 3, speed: 0, rpm: 750, gear: 0, stage: 'P', d
     oil: 96, coolant: 90, gearbox: 78, iat: 31, outside: 20, fuelPct: 55, frange: 520, steer: 0, yaw: 0, gLat: 0, gLong: 0, tyreP: 2.5, tyreT: 25, soc: 70, kw: 0, battTemp: 26, erange: 30 };
 const ADAS = require('./adas');
 const ROAD = require('./road');
-const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, assistResume: 60, assistGap: 2, assistGapControl: false, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() , odo: 12345, trip: 123.4, tripMin: 95 , ambSlot: 1 };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
+const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, assistResume: 60, assistGap: 2, assistGapControl: false, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() , odo: 12345, trip: 123.4, tripMin: 95 , ambSlot: 1 , wheelHeat: false, mMode: 'road' };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
 /* ---------------- the car's kind: petrol, diesel, an M car, a plug-in hybrid ----------------
  * The Car profile's Engine decides (every app follows it); left to Auto, the demo's own (EXTRA vtype), which the car's
  * signals then say (Vehicle2 typeEngine, a plug-in hybrid's drive mode names and battery: demo/preload.js). The panel's
@@ -1085,7 +1092,7 @@ function setIn(id, k, v) {
     o[k] = v;
     try { fs.writeFileSync(f, JSON.stringify(o, null, 1)); } catch (e) { /* next time */ }
 }
-const Veh = { mode: 'auto', v: Object.assign({}, VEH0), extra: Object.assign({}, EXTRA0), auto: { phase: 'idle', t: 0 } };
+const Veh = { mode: 'auto', v: Object.assign({}, VEH0), extra: Object.assign({}, EXTRA0), auto: { phase: 'idle', t: 0 }, keys: { cancel: false, bc: false } };
 try { const s = JSON.parse(fs.readFileSync(path.join(DATA, 'car.json'), 'utf8')); Object.assign(Veh.extra, s.extra || {}); if (s.mode === 'manual') { Veh.mode = 'manual'; Object.assign(Veh.v, s.v || {}); } } catch (e) { /* the defaults */ }
 if (!Veh.extra.tt || typeof Veh.extra.tt !== 'object' || Array.isArray(Veh.extra.tt)) Veh.extra.tt = {};
 Veh.extra.adas = ADAS.clean(Veh.extra.adas);          // (1.16.0: the road users the front camera sees, demo/adas.js)
@@ -1125,12 +1132,12 @@ function roadOp(m) {
     } else if (m.op === 'route' && ROAD.ROUTES.indexOf(m.v) >= 0) {
         r.route = m.v; Route.set(m.v);
     } else if (m.op === 'view') {
-        // AK Cluster Layouts' KO 1 (its warning signs beside the speed limit), the no stopping signs on; AK HUD Info's distances
+        // AK Cluster' KO 1 (its warning signs beside the speed limit), the no stopping signs on; AK HUD Info's distances
         [['layout', 'ko1'], ['show', 'on'], ['sliSign', 'on'], ['noStoppingSigns', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_layouts', k, v));
         [['sliSign', true]].forEach(([k, v]) => setIn(STYLES_APP, k, v));
         // (AK HUD Info: each distance its own - the camera's, a bump's, the light's)
         [['speedCams', 'on'], ['roadSigns', 'on'], ['trafficLight', 'on'], ['camDist', 'on'], ['bumpDist', 'on'], ['lightDist', 'on']].forEach(([k, v]) => setIn('akakingj_cluster_info', k, v));
-        appLog('info', 'demo: AK Cluster Layouts: KO 1, its signs on; AK Cluster ID8: its signs on; AK HUD Info: cameras, signs, the light and their distances on');
+        appLog('info', 'demo: AK Cluster: KO 1, its signs on; AK Cluster Plus: its signs on; AK HUD Info: cameras, signs, the light and their distances on');
     }
     toPages(vehMsg());
 }
@@ -1144,10 +1151,10 @@ const Nav = {
 };
 /* (1.25.0) Turn View (IterioDev's car app: on the car its tool draws the front camera in the cluster's map slot) as its
    control socket answers: the state pushed on each connection, {op:'set', settings:{enabled}} switching it. AK Cluster
-   ID8's "Turn View camera" centre and AK Cluster Layouts' Turn View centre (0.96.0, turn_view.js) switch it on (and off when they leave); while on, the pages show the camera's
+   ID8's "Turn View camera" centre and AK Cluster' Turn View centre (0.96.0, turn_view.js) switch it on (and off when they leave); while on, the pages show the camera's
    picture in the map slot. Off at each start, as on the car */
 const TV = { on: false };
-// (the maneuver's text: the distance to it, as AK Cluster ID8's turn card shows it - its figures' face: digits, small letters)
+// (the maneuver's text: the distance to it, as AK Cluster Plus's turn card shows it - its figures' face: digits, small letters)
 const navDist = (d) => (d >= 100 ? Math.round(d / 50) * 50 : Math.max(0, Math.round(d / 10) * 10)) + ' m';
 function tvState() {
     const g = Veh.extra.guiding === true;
@@ -1320,6 +1327,7 @@ function vehOut() {
         odo: Veh.extra.odo, trip: Veh.extra.trip, tripMin: Veh.extra.tripMin,
         // (1.31.0) the knock test (the engine unit's knock retard, degrees, and its flag) and the turn signal's beat start
         knock: knockNow(), indAt: Veh.indAt || 0,
+        keys: Veh.keys, wheelHeat: !!Veh.extra.wheelHeat, mMode: Veh.extra.mMode || 'road',     // (1.34.0)
         amb: ambOut(),                                                      // (1.32.0) the ambient light
         // (AUTO H on the console: on, and holding the car while it stands - demo/preload.js sends it as the car's StandStillFunction)
         autoHold: (Veh.extra.tt || {}).autoH ? (v.speed < 1 ? 2 : 1) : 0,
@@ -1393,7 +1401,7 @@ function knockNow() {
     const t = Date.now() - (Veh.knockAt || 0);
     return t < 1000 ? { retard: 3, flag: 1 } : t < 2000 ? { retard: 1.5, flag: 0 } : { retard: 0, flag: 0 };
 }
-const vehMsg = () => ({ t: 'veh', nav: Nav.info(), sidecam: sideNow(), indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
+const vehMsg = () => ({ t: 'veh', nav: Nav.info(), sidecam: sideNow(), keys: Veh.keys, indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
     road: Object.assign({ drive: Drive.info(), route: Route.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps
@@ -1472,7 +1480,7 @@ function onCluster(id, ch, m) {
     const mh = m.mapHost && m.mapHost.w > 0 ? m.mapHost : null;
     if (JSON.stringify(mh) !== JSON.stringify(MapHosts.get(id) || null)) { if (mh) MapHosts.set(id, mh); else MapHosts.delete(id); readMapWin(); }
 }
-/** the layout's map window (Cluster Layouts' map_window.js writes it for Waze on cluster while the layout shows the map): the
+/** the layout's map window (AK Cluster' map_window.js writes it for Waze on cluster while the layout shows the map): the
  *  page draws the map's place there, over the layout; none while a layout covers the map */
 let mapWin = null, mapWinSent = 'x';
 const MapHosts = new Map();    // (1.22.0) an app -> the window it hosts the map in (Layouts 0.60 and later: no file)

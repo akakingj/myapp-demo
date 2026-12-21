@@ -10,8 +10,8 @@
  * The repositories (1.24.0): demo_repos.txt beside mgu_demo.bat - asked for on the first start (Enter: the defaults),
  * changed by editing it, asked again when it is deleted:
  *   apps=owner/name[@branch]      the MGU apps (an idrive7-apps repository; default cauliflowermossgrape/idrive7-apps)
- *   cluster=owner/name[@branch]   the cluster apps (AK Cluster Layouts and the like; none: without them)
- *   styles=owner/name[@branch]    AK Cluster ID8's repository (none: without it)
+ *   cluster=owner/name[@branch]   the cluster apps (AK Cluster and the like; none: without them)
+ *   styles=owner/name[@branch]    AK Cluster Plus's repository (none: without it)
  * owner/name or its https://github.com/ address; no @branch: the repository's default branch. APPS_REPO, CLUSTER_REPO,
  * STYLES_REPO (and *_BRANCH) set in mgu_demo.bat win over the file. The demo itself: DEMO_REPO, DEMO_BRANCH (default
  * akakingj/myapp-demo, main).
@@ -65,7 +65,7 @@ function readConf() {
 function writeConf(o) {
     const t = ['# MGU 데모가 받을 저장소 (계정/저장소 또는 https://github.com/계정/저장소, 브랜치는 뒤에 @브랜치)',
         '# 바꾸려면 이 파일을 고치고, 처음처럼 다시 물어보게 하려면 이 파일을 지우세요. none = 쓰지 않음',
-        '# apps: iDrive 7 앱 저장소 (idrive7-apps 형식)   cluster: 계기판 앱 저장소   styles: AK Cluster ID8 저장소',
+        '# apps: iDrive 7 앱 저장소 (idrive7-apps 형식)   cluster: 계기판 앱 저장소   styles: AK Cluster Plus 저장소',
         'apps=' + o.apps, 'cluster=' + o.cluster, 'styles=' + o.styles, ''];
     try { fs.writeFileSync(CONF, t.join('\r\n')); } catch (e) { say('  demo_repos.txt 를 쓰지 못했습니다: ' + e.message); }
 }
