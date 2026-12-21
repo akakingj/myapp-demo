@@ -388,12 +388,13 @@ const WAZE = [['off', '안 씀'], ['cluster', '계기판에'], ['hud', 'HUD에']
    front camera; the car's own map and the camera are the car's, so they show whatever the Waze setting says. While an
    app has switched Turn View on (AK Cluster ID8's "Turn View camera", AK Cluster Layouts' Turn View centre), the slot shows the camera, as on the car */
 const MAPSRC = [['mock', 'Waze'], ['stock', '순정 지도'], ['turnview', '턴뷰 카메라'], ['chairplay', 'ChairPlay 창']];
-const MAPKIND = { mock: 'phone', stock: 'own', turnview: 'front' };
+const MAPKIND = { mock: 'phone', stock: 'own', turnview: 'front', sidecam: 'side' };
 const MAPSRC_KEY = 'mguDemo.mapSrc';
 let mapSrc = (() => { try { const v = localStorage.getItem(MAPSRC_KEY); return MAPSRC.some(([k]) => k === v) ? v : 'mock'; } catch (e) { return 'mock'; } })();
 let mapStream = null, mapNote = '';
-const mapEff = () => (Car.tv ? 'turnview' : mapSrc);
-const mapOn = (x) => mapEff() === 'stock' || mapEff() === 'turnview' || x.waze === 'cluster';
+// (1.33.0) AK Blind Spot's side camera, while its video program (the demo's) shows one, before everything else
+const mapEff = () => (Car.side ? 'sidecam' : Car.tv ? 'turnview' : mapSrc);
+const mapOn = (x) => mapEff() === 'stock' || mapEff() === 'turnview' || mapEff() === 'sidecam' || x.waze === 'cluster';
 function mapPicture() {
   const eff = mapEff(), live = eff === 'chairplay' && !!mapStream;
   [['#map', '지도 자리 (Waze)'], ['#hudMap', 'Waze 지도: HUD']].forEach(([sel, mock]) => {
@@ -404,7 +405,8 @@ function mapPicture() {
     el.querySelector('.mapLabel').textContent = eff !== 'chairplay' ? mock : 'ChairPlay 창을 고르세요 (패널 [표시] > 지도 화면)';
     if (v.srcObject !== (live ? mapStream : null)) { v.srcObject = live ? mapStream : null; if (live) v.play().catch(() => {}); }
   });
-  $('#mapTvNote').textContent = Car.tv ? '계기판 앱이 턴뷰 카메라를 켰습니다 (ID8 · Layouts의 턴뷰 가운데): 지도 자리에 카메라가 나옵니다' : '';
+  $('#mapTvNote').textContent = Car.side ? 'AK Blind Spot: ' + (Car.side.camera === 'left' ? '왼쪽' : '오른쪽') + ' 측면 카메라가 지도 자리에 나옵니다 (데모 그림)'
+    : Car.tv ? '계기판 앱이 턴뷰 카메라를 켰습니다 (ID8 · Layouts의 턴뷰 가운데): 지도 자리에 카메라가 나옵니다' : '';
   $('#mapPickRow').style.display = mapSrc === 'chairplay' ? '' : 'none';
   $('#mapPick').textContent = mapStream ? 'ChairPlay 창 다시 고르기' : 'ChairPlay 창 고르기';
   $('#mapPickNote').textContent = mapNote;
@@ -567,6 +569,7 @@ Car.update = (m) => {
   Car.mode = m.mode; Car.extra = m.extra || {};
   Car.nav = m.nav || null; Car.world = m.adas || null;
   if (Car.tv !== !!m.tv) { Car.tv = !!m.tv; mapPicture(); }
+  { const sc = m.sidecam || null; if (JSON.stringify(sc) !== JSON.stringify(Car.side || null)) { const was = !!Car.side; Car.side = sc; if (was !== !!sc) mapPicture(); } }
   // (a value being dragged here stays as the hand has it)
   Object.keys(m.v).forEach((k) => { if (!Car.els[k] || document.activeElement !== Car.els[k].r) Car.v[k] = m.v[k]; });
   Car.phase = m.phase; Car.kind = m.kind || 'petrol'; Car.kindFrom = m.kindFrom;
@@ -1408,7 +1411,7 @@ setInterval(clock, 10000); clock();
 Cockpit = makeCockpit({ $, el, ctl: Ctl, manualSet, send, car: Car });
 Lights = makeLights({ $, el, send, car: Car });
 Hud = makeHud({ $ });
-MapView = makeMapView({ cv: $('#mapCv'), get: () => ({ v: Car.v || {}, x: Car.extra || {}, nav: Car.nav, world: Car.world }) });
+MapView = makeMapView({ cv: $('#mapCv'), get: () => ({ v: Car.v || {}, x: Car.extra || {}, nav: Car.nav, world: Car.world, side: Car.side || null }) });
 requestAnimationFrame(mapLoop);
 Adas = makeAdas({ $, el, send, seg, segSync });
 Road = makeRoad({ $, el, send, seg, segSync });

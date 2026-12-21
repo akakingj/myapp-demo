@@ -38,7 +38,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.32.0';
+const DEMO_VERSION = '1.33.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -936,6 +936,7 @@ function start(id) {
         ch.on('message', (m) => {
             if (m.t === 'cluster') { onCluster(id, ch, m); return; }
             if (m.t === 'amb') { onAmbient(m); return; }
+            if (m.t === 'sidecam') { onSidecam(m); return; }
             if (App.child !== ch) return;
             if (m.t === 'log') appLog(m.l, m.s);
             else if (m.t === 'loaded') loaded();
@@ -993,6 +994,7 @@ function bgStart(id) {
         ch.on('error', (e) => appLog('error', '[' + id + '] ' + e.message));
         ch.on('message', (m) => {
             if (m.t === 'amb') onAmbient(m);
+            else if (m.t === 'sidecam') onSidecam(m);
             else if (m.t === 'cluster') onCluster(id, ch, m);
             else if (m.t === 'log' && m.l === 'error') appLog('error', '[' + id + '] ' + m.s);
             else if (m.t === 'spec') vehSendTo(ch);
@@ -1375,12 +1377,23 @@ function ambOut() {
     return { slot, ours, writes: ambWrites, lights };
 }
 
+/* (1.33.0) AK Blind Spot's side camera on the cluster: what the demo's video program (demo/preload.js) shows now, the
+   page draws it in the map's place (web/mapview.js); gone when the app stops renewing it */
+let Side = null;
+function onSidecam(m) {
+    const was = !!Side;
+    Side = m.show && (m.show.camera === 'left' || m.show.camera === 'right') ? { show: m.show, at: Date.now() } : null;
+    if (!!Side !== was) appLog('info', 'demo: side camera ' + (Side ? Side.show.camera + ' on the cluster (AK Blind Spot)' : 'off the cluster'));
+    toPages(vehMsg());
+}
+const sideNow = () => (Side && Date.now() - Side.at < 3000 ? Side.show : null);
+
 /** (1.31.0) the knock test: 3 degrees retarded and the flag for a second, 1.5 the next, then none */
 function knockNow() {
     const t = Date.now() - (Veh.knockAt || 0);
     return t < 1000 ? { retard: 3, flag: 1 } : t < 2000 ? { retard: 1.5, flag: 0 } : { retard: 0, flag: 0 };
 }
-const vehMsg = () => ({ t: 'veh', nav: Nav.info(), indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
+const vehMsg = () => ({ t: 'veh', nav: Nav.info(), sidecam: sideNow(), indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
     road: Object.assign({ drive: Drive.info(), route: Route.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps

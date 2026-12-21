@@ -252,9 +252,83 @@ export function makeMapView({ cv, get }) {
   }
 
   /** kind: 'phone' | 'own' | 'front' | null (not drawn); the size: the slot's, in the cluster's pixels */
+  /**
+   * (1.33.0) AK Blind Spot's side camera (the demo's video program, demo/preload.js), drawn as the app's own page draws it
+   * (its shot.js: the camera's picture 1280 x 480, 386 px a radian round a cylinder, the horizon at row 176, the camera
+   * 1.05 m up; the left camera's rear end on the left, the right camera's on the right, flipped again for `mirror`), and cut
+   * as the app asks (frameOf: `zoom` % - 100 the whole height -, `across` 0..100 from the rear end, `down` 0..100) into its
+   * `box` (the map's 1088 x 480 pixels). Ours: the lanes going back as the car drives, a car coming up close behind in the
+   * next lane and going back again, one further ahead beyond it, our own flank at the rear end.
+   */
+  function side(v, x, show) {
+    const night = !!x.night, VW = 1280, VH = 480, F = 386, SKY = 176, HC = 1.05;
+    const sx = W / 1088, sy = H / 480;
+    const bb = show.box && show.box.w > 0 ? show.box : { x: 0, y: 0, w: 1088, h: 480 };
+    const b = { x: bb.x * sx, y: bb.y * sy, w: bb.w * sx, h: bb.h * sy };
+    const zoom = Math.max(100, Number(show.zoom) || 100), across = Math.max(0, Math.min(100, Number(show.across) || 0));
+    const down = Math.max(0, Math.min(100, show.down === undefined ? 50 : Number(show.down)));
+    const fh = 100 / zoom, fw = Math.min(1, fh * VH * (b.w / b.h) / VW), f = { x: (1 - fw) * across / 100, y: (1 - fh) * down / 100, w: fw, h: fh };
+    const flip = (show.camera === 'right') !== !!show.mirror;
+    const X = (px) => { const u = (px / VW - f.x) / f.w; return b.x + (flip ? 1 - u : u) * b.w; };
+    const Y = (py) => b.y + (py / VH - f.y) / f.h * b.h;
+    const at = (d, z, up) => [X(VW / 2 + F * Math.atan2(z, d)), Y(SKY + F * (HC - (up || 0)) / Math.sqrt(d * d + z * z))];
+    const poly = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((q, n) => (n ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]))); c.closePath(); c.fill(); };
+    /** between two lines along the road ([d, up] each), from z0 to z1, in pieces (a straight line bends on the cylinder) */
+    const along = (p0, p1, z0, z1, col) => {
+      const d = Math.min(p0[0], p1[0]), a0 = Math.atan2(z0, d), a1 = Math.atan2(z1, d), n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / 0.1));
+      const z = (i) => d * Math.tan(a0 + (a1 - a0) * Math.min(n, i) / n);
+      for (let i = 0; i < n; i++) poly([at(p0[0], z(i), p0[1]), at(p0[0], z(i + 1.05), p0[1]), at(p1[0], z(i + 1.05), p1[1]), at(p1[0], z(i), p1[1])], col);
+    };
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    c.save(); c.beginPath(); c.rect(b.x, b.y, b.w, b.h); c.clip();
+    const sky = c.createLinearGradient(0, Y(0), 0, Y(SKY));
+    sky.addColorStop(0, night ? '#05070c' : '#23375a'); sky.addColorStop(1, night ? '#1a2130' : '#a9b4c6');
+    c.fillStyle = sky; c.fillRect(b.x, b.y, b.w, Y(SKY) - b.y + 1);
+    const gr = c.createLinearGradient(0, Y(SKY), 0, Y(VH));
+    gr.addColorStop(0, night ? '#22262d' : '#59626f'); gr.addColorStop(1, night ? '#0c0e11' : '#2b3038');
+    c.fillStyle = gr; c.fillRect(b.x, Y(SKY), b.w, b.y + b.h - Y(SKY));
+    for (let n = 0; n < 22; n++) {                                     // the hills and trees far off
+      const h = [20, 34, 26, 44, 30, 18, 24, 38, 52, 34, 22, 30, 42, 28, 18, 26, 36, 48, 30, 22, 34, 40][n], st = VW / 22;
+      const x0 = X(n * st), x1 = X((n + 1.04) * st);
+      c.fillStyle = night ? '#0b0e13' : (n % 3 ? '#42526b' : '#394861'); c.fillRect(Math.min(x0, x1), Y(SKY - h), Math.abs(x1 - x0), Y(SKY + 3) - Y(SKY - h));
+    }
+    const odo = S.odo, mark = night ? '#b9bfc8' : '#e4e9ef';
+    along([9.4, 0], [9.4, 0.5], -60, 60, night ? '#2a313a' : '#6d7886');       // the barrier beyond the road
+    along([9.4, 0.46], [9.4, 0.78], -60, 60, night ? '#5b636e' : '#9aa5b3');
+    along([7.8, 0], [8.2, 0], -60, 60, mark);                                   // the road's edge
+    for (let z = -56 - (odo % 8); z <= 56; z += 8) { along([4.3, 0], [4.62, 0], z, z + 3.4, mark); along([0.72, 0], [0.9, 0], z, z + 3.4, mark); }
+    // the cars: one coming up behind in the next lane (its near side 1.8 m out), one further ahead beyond it
+    const t = performance.now() / 1000;
+    const car = (d, end, side, face) => {
+      const w = 1.82, len = 4.5, dir = end < 0 ? -1 : 1, z = (q) => end + dir * q;
+      const faceAt = (d0, d1, u0, u1, col) => poly([at(d0, end, u0), at(d1, end, u0), at(d1, end, u1), at(d0, end, u1)], col);
+      along([d - 0.1, 0], [d + w + 0.1, 0], z(-0.2), z(len + 0.1), '#1b1f26');
+      along([d, 0.24], [d, 0.96], z(0), z(len), side);
+      [0.86, len - 0.86].forEach((q) => poly([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((i) => at(d - 0.01, z(q) + 0.35 * Math.cos(i * Math.PI / 6), 0.33 + 0.35 * Math.sin(i * Math.PI / 6))), '#0c0f13'));
+      faceAt(d, d + w, 0.24, 0.96, face);
+      poly([at(d + 0.06, z(1), 0.96), at(d + 0.2, z(1.75), 1.43), at(d + 0.2, z(len - 1.05), 1.43), at(d + 0.06, z(len - 0.35), 0.96)], night ? '#0b1018' : '#141c27');
+      poly([at(d + 0.06, z(1), 0.96), at(d + w - 0.06, z(1), 0.96), at(d + w - 0.2, z(1.75), 1.43), at(d + 0.2, z(1.75), 1.43)], night ? '#141e2b' : '#24344a');
+      [[d + 0.08, d + 0.46], [d + w - 0.46, d + w - 0.08]].forEach((l) => faceAt(l[0], l[1], 0.6, 0.76, dir < 0 ? '#fff6da' : '#ff4a44'));
+    };
+    car(5.4, 6.5 + 4 * Math.sin(t / 4.1), night ? '#2a3240' : '#49566a', night ? '#36404f' : '#66748a');
+    car(1.8, -(2.3 + 7 * (0.5 + 0.5 * Math.sin(t / 3.3))), night ? '#4a1016' : '#8e1c26', night ? '#7a1a22' : '#cf303b');
+    // our own flank, at the rear end of the picture
+    const edge = [[40, SKY - 128], [62, SKY - 24], [92, SKY + 92], [150, VH]];
+    [[0, 1, '#151b24'], [0.78, 1, '#222b38'], [0.94, 1, '#4b5768']].forEach(([a0, a1, col]) => {
+      for (let i = 0; i + 1 < edge.length; i++) {
+        const p = edge[i], q = edge[i + 1];
+        poly([[X(p[0] * a0), Y(p[1])], [X(p[0] * a1), Y(p[1])], [X(q[0] * a1), Y(q[1])], [X(q[0] * a0), Y(q[1])]], night ? '#07090c' : col);
+      }
+    });
+    poly([[X(0), Y(SKY - 128)], [X(40), Y(SKY - 128)], [X(0), Y(SKY - 150)]], night ? '#07090c' : '#151b24');
+    c.restore();
+    // what it is (on the car the picture comes from the camera unit straight to the cluster)
+    font(14, 600); c.fillStyle = 'rgba(255,255,255,.5)'; c.textAlign = 'center';
+    c.fillText('데모 그림 · ' + (show.camera === 'left' ? '왼쪽' : '오른쪽') + ' 카메라', b.x + b.w / 2, b.y + b.h - 14 * k);
+  }
   function draw(kind, w, h, stockPanel = false) {
     const now = performance.now(), dt = Math.min(0.25, (now - (S.lastT || now)) / 1000); S.lastT = now;
-    const { v, x, nav, world } = get();
+    const { v, x, nav, world, side: sideShow } = get();
     S.odo += (Number(v.speed) || 0) / 3.6 * dt;
     if (!kind) return;
     w = Math.max(64, Math.round(w)); h = Math.max(32, Math.round(h));
@@ -263,10 +337,13 @@ export function makeMapView({ cv, get }) {
     c.save(); c.textBaseline = 'alphabetic';
     // Stock-style cluster uses a subdued navigation palette even in daylight.
     // Keep the apps view, camera and shared external window unmodified.
-    const mapValues = stockPanel && kind !== 'front' ? { ...(x || {}), night: true } : (x || {});
-    try { (kind === 'phone' ? phone : kind === 'own' ? own : front)(v || {}, mapValues, nav || null, world || null); } finally { c.restore(); }
+    const mapValues = stockPanel && kind !== 'front' && kind !== 'side' ? { ...(x || {}), night: true } : (x || {});
+    try {
+      if (kind === 'side') { if (sideShow) side(v || {}, mapValues, sideShow); }
+      else (kind === 'phone' ? phone : kind === 'own' ? own : front)(v || {}, mapValues, nav || null, world || null);
+    } finally { c.restore(); }
     // (1.30.2) the stock cluster: the map as dim as its black LCD (colours muted, darker), the camera's picture as it is
-    if (stockPanel && kind !== 'front') {
+    if (stockPanel && kind !== 'front' && kind !== 'side') {
       c.save();
       c.globalCompositeOperation = 'saturation'; c.fillStyle = '#808080'; c.globalAlpha = 0.55; c.fillRect(0, 0, W, H);
       c.globalCompositeOperation = 'source-over'; c.fillStyle = '#020409'; c.globalAlpha = 0.5; c.fillRect(0, 0, W, H);

@@ -178,7 +178,11 @@ function eventList() {
 // ((1.17.0) the camera's signs and the car's position too: AK HUD Info reads them only with a proxy)
 // (1.32.0) the ambient light's interface: a proxy too, so its colour can be set (Ambient config's colour slots)
 const LIGHT_IF = 'de.bmw.infotainment.misc.ComfortFunctionIuK';
-const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, LANE_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF, LIGHT_IF];
+// (1.33.0) AK Blind Spot's camera unit (its process only): the two services it asks for a side camera
+const BLIND = process.argv.some((a) => /akakingj_cluster_blindspot/.test(a));
+const ICAM_IF = 'de.bmw.infotainment.video.cameraproxy.ICAM2Proxy', XVIEW_IF = 'de.bmw.dass.XView3D';
+const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, LANE_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF, LIGHT_IF].concat(BLIND ? [ICAM_IF, XVIEW_IF] : []);
+
 const BUS = {};
 const wrappedSignals = new WeakMap();
 function fire(iface, ev, value, feedFn) {
@@ -194,6 +198,10 @@ function eventSignals(sig) {
             return Promise.resolve(sig.watch(iface, inst, handlers, log)).then((res) => {
                 if (EVENT_IFACES.indexOf(iface) < 0 || !res || res.proxy) return res;
                 const proxy = { __demoIface: iface };
+                if (iface === ICAM_IF || iface === XVIEW_IF) {          // (1.33.0) read, and the state told at once
+                    proxy.getValue = () => Promise.resolve(CamUnit.state());
+                    setTimeout(() => CamUnit.tell(), 200);
+                }
                 const down = res.shutdown;
                 return Object.assign(res, { proxy, available: true, error: null, shutdown() {
                     Object.keys(BUS[iface] || {}).forEach((ev) => { BUS[iface][ev] = BUS[iface][ev].filter((h) => h.proxy !== proxy); });
@@ -206,6 +214,7 @@ function eventSignals(sig) {
             return typeof sig.proxy === 'function' ? sig.proxy(iface, inst, ...a) : Promise.reject(new Error('emulator: no SOME/IP'));
         },
         call(proxy, method, ...a) {
+            if (proxy && (proxy.__demoIface === ICAM_IF || proxy.__demoIface === XVIEW_IF)) return CamUnit.call(method, a[0]);
             if (proxy && proxy.__demoList) return method === 'queryContent' ? Promise.resolve(eventList()) : Promise.reject(new Error('demo: ' + method + ' not here'));
             return typeof sig.call === 'function' ? sig.call(proxy, method, ...a) : Promise.reject(new Error('emulator: no SOME/IP'));
         },
@@ -495,6 +504,99 @@ function demoDiag(mod) {
         }
     }
     return Object.assign({}, mod, { ReadOnlyDiag: DemoDiag });
+}
+
+/* ---------------- (1.33.0) AK Blind Spot: the car's camera unit and the video program ----------------
+   The app (myapp-cluster apps/akakingj_cluster_blindspot) asks the 360 camera unit for a side camera (ICAM2Proxy:
+   clientAttach -> cookie, changeState { cookie, desiredState: { application, mode, perspective } }, clientDetach; or
+   XView3D.changePerspective { xView3DState }), and tells its video program (native/szs-sidecam, a unix socket at
+   /dev/shm/szs-sidecam/sidecam.sock, one JSON object a line) what to draw on the cluster's map: { op: 'show', camera,
+   lease, box, zoom, across, down, mirror } / { op: 'hide' }; the program answers its state { shown, fps, size, camera,
+   map, fault }. Here both are the demo's, in the app's process only: the unit takes any state asked (its notification
+   ~150 ms later, as the names or numbers it was asked in), the program shows the side once the unit gives it
+   (drive recorder 50/51, perspective 3 left, 4 right, 6 both) and sends the server what to draw ({t:'sidecam'}: the page
+   draws a side camera's picture in the map's place, web/mapview.js), hiding it when the lease runs out. */
+const SIDECAM_SOCK = '/dev/shm/szs-sidecam/sidecam.sock';
+const CamUnit = (() => {
+    let st = { application: 'OFF', mode: 0, perspective: 0 }, cookies = 0;
+    const tell = () => {
+        const feed = huFeed();
+        if (!feed) return;
+        try { feed(ICAM_IF, 'currentState', st); feed(XVIEW_IF, 'CurrentState', st); } catch (e) { /* not watched */ }
+    };
+    const set = (d) => {
+        if (!d || typeof d !== 'object') return Promise.reject(new Error('demo camera: no state'));
+        st = { application: d.application, mode: d.mode === undefined ? 0 : d.mode, perspective: d.perspective };
+        setTimeout(() => { tell(); Sidecam.check(); }, 150);
+        return Promise.resolve({});
+    };
+    return {
+        state: () => st, tell,
+        call(method, arg) {
+            if (method === 'clientAttach') return Promise.resolve({ cookie: ++cookies });
+            if (method === 'clientDetach') return Promise.resolve({});
+            if (method === 'changeState') return set(arg && arg.desiredState);
+            if (method === 'changePerspective') return set(arg && arg.xView3DState);
+            return Promise.reject(new Error('demo camera: ' + method + ' not here'));
+        },
+        /** does it give this side's camera now? (as the app's camera.js: the drive recorder, alone or both in turn) */
+        gives(side) {
+            const app = st.application, view = Number(st.perspective);
+            const rec = app === 51 || app === 50 || app === 'DR_ACTIVE' || app === 'DR_STANDBY';
+            return rec && (view === (side === 'left' ? 3 : 4) || view === 6);
+        },
+    };
+})();
+const Sidecam = (() => {
+    const { Duplex } = require('stream');
+    let show = null, showAt = 0, sentKey = '', sentAt = 0, sock = null;
+    const stateNow = () => {
+        const on = !!show && CamUnit.gives(show.camera);
+        return { shown: on, fps: on ? 30 : 0, size: on ? '1280x480' : undefined, packets: on ? 1 : 0, camera: on ? show.camera : 'none',
+            map: show ? (on ? 'shown' : 'waiting') : 'hidden', fault: '' };
+    };
+    const say = (m) => { if (sock) try { sock.push(JSON.stringify(m) + '\n'); } catch (e) { /* closed */ } };
+    function check() {
+        if (show && Date.now() - showAt > (Number(show.lease) || 1500) + 300) show = null;     // (the lease ran out)
+        const st = stateNow(), pic = st.shown ? { camera: show.camera, box: show.box, zoom: show.zoom, across: show.across, down: show.down, mirror: !!show.mirror } : null;
+        const key = JSON.stringify(pic);
+        if (key !== sentKey || (pic && Date.now() - sentAt > 1000)) { sentKey = key; sentAt = Date.now(); send({ t: 'sidecam', show: pic }); }   // (renewed: the server drops it after 3 s)
+        say({ v: 1, state: st });
+    }
+    function line(l) {
+        let m = null;
+        try { m = JSON.parse(l); } catch (e) { return; }
+        if (!m || typeof m !== 'object') return;
+        if (m.op === 'hello') say({ v: 1, version: 'demo', state: stateNow() });
+        else if (m.op === 'show' && (m.camera === 'left' || m.camera === 'right')) { show = m; showAt = Date.now(); check(); }
+        else if (m.op === 'hide') { show = null; check(); }
+    }
+    function connect() {
+        let buf = '';
+        const s = new Duplex({
+            read() {},
+            write(chunk, enc, cb) {
+                buf += chunk.toString();
+                const parts = buf.split('\n'); buf = parts.pop();
+                parts.forEach(line); cb();
+            },
+        });
+        s.setNoDelay = () => s; s.setKeepAlive = () => s; s.unref = () => s; s.ref = () => s;
+        s.on('close', () => { if (sock === s) { sock = null; show = null; check(); } });
+        sock = s;
+        setImmediate(() => s.emit('connect'));
+        return s;
+    }
+    if (BLIND) setInterval(check, 500).unref();
+    return { connect, check };
+})();
+if (BLIND) {
+    const net = require('net'), orig = net.createConnection;
+    net.createConnection = net.connect = function (a, ...rest) {
+        const path = typeof a === 'string' ? a : a && a.path;
+        if (path === SIDECAM_SOCK) return Sidecam.connect();
+        return orig.call(this, a, ...rest);
+    };
 }
 
 /* ---------------- (1.32.0) Ambient config's body controller ----------------
