@@ -39,7 +39,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.36.1';
+const DEMO_VERSION = '1.36.2';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -393,7 +393,7 @@ function sourcesInfo() {
         // (1.24.0: named by the repository the launcher fetched it from, else by its folder)
         return Object.assign({}, s, { name: s.repo || (root ? path.basename(root) : name) });
     };
-    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster Plus')] : [], D ? [one(D, 'AK Cluster New's)] : []);
+    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster Plus')] : [], D ? [one(D, 'AK Cluster New')] : []);
 }
 /** the cluster's glass as the car shows it, from AK Cluster' layout_common.js (its own measurements of the car):
  *  the map's place, the car's bottom strip, the driver camera's cowl, the slanted top corners, the stock warning

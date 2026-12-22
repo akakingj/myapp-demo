@@ -103,7 +103,7 @@ async function chosen() {
     return [
         Object.assign({ name: 'myapp-demo', label: '데모' }, demo),
         Object.assign({ name: 'apps', label: '앱' }, pick('apps', 'APPS_REPO', 'APPS_BRANCH', DEFAULT_APPS, false)),
-        ...[['cluster', '계기판', 'CLUSTER_REPO', 'CLUSTER_BRANCH'], ['styles', 'AK Cluster Plus', 'STYLES_REPO', 'STYLES_BRANCH'], ['themes', 'AK Cluster New's, 'THEMES_REPO', 'THEMES_BRANCH']].map(([k, label, e, eb]) => {
+        ...[['cluster', '계기판', 'CLUSTER_REPO', 'CLUSTER_BRANCH'], ['styles', 'AK Cluster Plus', 'STYLES_REPO', 'STYLES_BRANCH'], ['themes', 'AK Cluster New', 'THEMES_REPO', 'THEMES_BRANCH']].map(([k, label, e, eb]) => {
             const r = pick(k, e, eb, 'none', true);
             return r ? Object.assign({ name: k, label, optional: true }, r) : null;
         }).filter(Boolean),
