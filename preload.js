@@ -708,6 +708,20 @@ function demoBdc(mod) {
     return Object.assign({}, mod, { Diag: DemoBdc });
 }
 
+/* ---------------- Weather (AK Cluster Themes' repository) ----------------
+   (1.36.0) it asks the internet where this PC is and shows the town: here it is told the demo's street (Seoul City Hall, a
+   public place, as demo/road.js HOME), so the PC's own place is neither asked for nor shown or kept. The forecast itself
+   is the real one, over the PC's internet. */
+const demoNet = (mod) => {
+    class DemoNet extends mod.Net {
+        getJson(url, ...a) {
+            if (/^https:\/\/(get\.geojs\.io|ipapi\.co)\//.test(String(url))) return Promise.resolve({ status: 200, json: { latitude: 37.566, longitude: 126.978, city: 'Seoul', region: '', country_code: 'KR' } });
+            return super.getJson(url, ...a);
+        }
+    }
+    return Object.assign({}, mod, { Net: DemoNet });
+};
+
 /* ---------------- the hooks, by the module's file ---------------- */
 // (marks are own properties: a class's static is inherited - ClusterRender extends EventEmitter)
 function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -729,6 +743,7 @@ const ours = function (request, parent, isMain) {
     if (base === 'cluster_render_client.js' && mod && typeof mod.ClusterRender === 'function') return swap(mod, demoRender);
     if (base === 'data.js' && mod && typeof mod.startData === 'function') return swap(mod, wrapData);
     if (base === 'adas_feed.js' && mod && typeof mod.startFeed === 'function') return swap(mod, wrapFeed);
+    if (base === 'net.js' && process.env.DEMO_APP === 'weather' && mod && typeof mod.Net === 'function') return swap(mod, demoNet);
     if (base === 'readonly-diag.js' && ID8 && mod && typeof mod.ReadOnlyDiag === 'function') return swap(mod, demoDiag);
     if (base === 'diag.js' && AMB && mod && typeof mod.Diag === 'function') return swap(mod, demoBdc);
     return mod;

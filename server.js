@@ -11,6 +11,7 @@
  *   - one car for every app: an automatic drive or your own values (the panel), and each app's settings
  *
  *   node server.js --apps <apps repository> [--cluster <cluster apps repository>] [--styles <AK Cluster Plus's repository>]
+ *     [--themes <AK Cluster Themes' repository>]
  *                  [--data <folder>] [--port 8077] [--no-open]
  *   (Windows: launcher/mgu_demo.bat, which fetches the newest code of the demo and of the repositories you chose first)
  *   (1.24.0: a repository of its own; the apps repository given with --apps - beside it as before when the demo sits in
@@ -38,7 +39,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.35.1';
+const DEMO_VERSION = '1.36.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -76,6 +77,14 @@ const C = (() => {
     const c = [o, process.env.DEMO_STYLES].filter(Boolean).map((p) => path.resolve(p));
     return c.find((p) => fs.existsSync(path.join(p, 'apps', STYLES_APP, 'app.json')) && fs.existsSync(path.join(p, 'kit', 'tools', 'build.py'))) || null;
 })();
+/** (1.36.0) AK Cluster Themes' repository (optional): --themes or DEMO_THEMES. Every app
+ *  there that no other repository has is listed (AK Cluster Themes, HUD Widgets, Weather). Its kit is its author's own:
+ *  built by it (THEMES_BUILD below) and run with its own hu-stub.js. Without it the demo runs without those apps. */
+const D = (() => {
+    const o = opt('--themes', null);
+    const c = [o, process.env.DEMO_THEMES].filter(Boolean).map((p) => path.resolve(p));
+    return c.find((p) => fs.existsSync(path.join(p, 'apps')) && ['build.py', 'hu-stub.js'].every((f) => fs.existsSync(path.join(p, 'kit', 'tools', f)))) || null;
+})();
 /** the demo's own files (each app's settings, the shared /dev/shm files, the cluster apps' staged code): --data */
 const DATA = path.resolve(opt('--data', path.join(__dirname, '.data')));
 const SHM = path.join(DATA, 'shm');
@@ -109,7 +118,7 @@ const PY = (() => {
 let REG = {};
 function scanApps() {
     const reg = {};
-    [[A, 'A'], [B, 'B'], [C, 'C']].forEach(([root, repo]) => {
+    [[A, 'A'], [B, 'B'], [C, 'C'], [D, 'D']].forEach(([root, repo]) => {
         if (!root) return;
         let dirs = [];
         try { dirs = fs.readdirSync(path.join(root, 'apps')); } catch (e) { return; }
@@ -145,6 +154,7 @@ function buildApp(id) {
             } catch (e) { res({ error: String(e && e.stack || e) }); }
         }));
     }
+    if (a.repo === 'D' && PY) return buildThemes(id);
     if (!PY) return Promise.resolve({ error: 'Python 3 was not found: the apps repository\'s apps are built with kit/tools/build.py.\nInstall Python 3 (python.org, "Add to PATH") and start the demo again.' });
     // (AK Cluster Plus: its own kit/tools/build.py in its own tree, in Korean as the Store builds it)
     const root = a.repo === 'C' ? C : A, lang = ['--language', 'ko'];
@@ -158,6 +168,28 @@ function buildApp(id) {
     });
 }
 
+/** (1.36.0) an app of AK Cluster Themes' repository. Its build.py makes only the installable package (no --preview-only) and
+ *  wants BMW's oap-sdk beside it; the demo needs neither, so build.py is run as it is with its SDK and dist folders set to
+ *  the demo's data (a stand-in for the SDK, as its own bench has): nothing is written into the repository. In Korean when
+ *  its kit has Korean, else English. */
+const THEMES_BUILD = "import sys, os; sys.dont_write_bytecode = True; tools, work = sys.argv[1:3]; sys.path.insert(0, tools); import build; "
+    + "build.SDK = os.path.join(work, 'oap-sdk'); build.DIST = os.path.join(work, 'dist'); sys.argv = ['build.py'] + sys.argv[3:]; build.main()";
+function buildThemes(id) {
+    const work = path.join(DATA, 'themes'), sdk = path.join(work, 'oap-sdk'), tools = path.join(D, 'kit', 'tools');
+    fs.mkdirSync(sdk, { recursive: true });
+    fs.writeFileSync(path.join(sdk, 'index.js'), "'use strict';\n// BENCH_STUB: stands in for BMW's oap-sdk, for the MGU demo only.\nthrow new Error('BENCH_STUB oap-sdk');\n");
+    fs.writeFileSync(path.join(sdk, 'package.json'), JSON.stringify({ name: 'oap-sdk', version: '0.0.0-bench-stub', main: 'index.js' }) + '\n');
+    const lang = fs.existsSync(path.join(D, 'kit', 'runtime', 'locales', 'ko.json')) ? ['--language', 'ko'] : [];
+    return new Promise((res) => {
+        let out = '';
+        const p = spawn(PY.cmd, PY.args.concat(['-c', THEMES_BUILD, tools, work], lang, [id]), { cwd: D, windowsHide: true });
+        p.stdout.on('data', (d) => { out += d; });
+        p.stderr.on('data', (d) => { out += d; });
+        p.on('error', (e) => { out += String(e); });
+        p.on('close', (code) => res(code === 0 ? { dir: path.join(work, 'dist', id), out } : { error: out || 'build.py exit ' + code }));
+    });
+}
+
 /** first run of an app here: the car's data (setting "demo" Auto), and the AK Cluster shown on the cluster */
 function seedSettings(id, dir) {
     const f = path.join(dir, 'settings.json');
@@ -165,6 +197,10 @@ function seedSettings(id, dir) {
     const a = REG[id], v = {};
     if (a.hasDemo) v.demo = 'auto';                 // (the demo's car comes as the car's signals)
     if (a.hasShow && id === 'akakingj_cluster_layouts') v.show = 'on';
+    // (1.36.0) AK Cluster Themes starts with the car and draws the whole cluster: off until a theme is picked, so it does not
+    // lie over AK Cluster; its repository's apps in km/h, °C and bar, 24 h
+    if (a.repo === 'D') { v.units = 'metric'; v.clock = '24h'; }
+    if (id === 'akakingj_cluster_themes') { v.hudLayout = 'off'; v.byMode = false; }
     if (Object.keys(v).length) fs.writeFileSync(f, JSON.stringify(v, null, 1));
 }
 const dataDir = (id) => { const d = path.join(DATA, 'apps', id); fs.mkdirSync(d, { recursive: true }); return d; };
@@ -192,6 +228,7 @@ function surveyFor(id, dir) {
 function forkApp(id, dir, fg, closed) {
     const a = REG[id], data = dataDir(id);
     seedSettings(id, data);
+    if (WHOLE[id]) wholeOn[id] = WHOLE[id].on(savedOf(id));
     surveyFor(id, dir);
     const env = Object.assign({}, process.env, { DEMO_SHM: SHM, DEMO_APP: id, MGU_EMU_CLOSED: closed ? '1' : '' });
     delete env.MGU_RENDERD_FILE;
@@ -356,7 +393,7 @@ function sourcesInfo() {
         // (1.24.0: named by the repository the launcher fetched it from, else by its folder)
         return Object.assign({}, s, { name: s.repo || (root ? path.basename(root) : name) });
     };
-    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster Plus')] : []);
+    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster Plus')] : [], D ? [one(D, 'AK Cluster Themes')] : []);
 }
 /** the cluster's glass as the car shows it, from AK Cluster' layout_common.js (its own measurements of the car):
  *  the map's place, the car's bottom strip, the driver camera's cowl, the slanted top corners, the stock warning
@@ -952,7 +989,7 @@ function start(id) {
                 toPages({ t: 'spec', spec: m.spec, values: m.values });
                 setStatus('running', '', id);
                 vehSendTo(ch);
-            } else if (m.t === 'settings') { App.values = m.values; toPages(m); }
+            } else if (m.t === 'settings') { App.values = m.values; toPages(m); wholeChanged(id, m.values); }
             else if (m.t === 'screens') {
                 // closed: the app's last screen went (BACK, HOME) - the HMI's app list shows until it is opened again
                 App.stack = m.stack;
@@ -1005,6 +1042,7 @@ function bgStart(id) {
             else if (m.t === 'cluster') onCluster(id, ch, m);
             else if (m.t === 'log' && m.l === 'error') appLog('error', '[' + id + '] ' + m.s);
             else if (m.t === 'spec') vehSendTo(ch);
+            else if (m.t === 'settings') wholeChanged(id, m.values);
         });
         ch.on('exit', (code, sig) => {
             if (Owner.get(id) === ch) { Owner.delete(id); clusterGone(id); }
@@ -1082,8 +1120,35 @@ function kindChanged(why) {
     d.rpm = K.idle; d.boostActual = K.boostIdle; d.hpfp = K.hpfp[0]; d.timing = K.timing[0];
     vehSend(); toPages(vehMsg());
 }
+/** (1.36.0) the apps that draw the whole cluster: AK Cluster Themes on the one side, AK Cluster and AK Cluster Plus on the
+ *  other. Nothing on the car keeps the two sides from lying over each other; here the side switched on last switches the
+ *  other one off (on: that app's own settings say it draws; off: the settings that stop it). */
+const WHOLE = {
+    akakingj_cluster_themes: { side: 1, off: { hudLayout: 'off', byMode: false },
+        on: (v) => (v.byMode === true ? ['inComfort', 'inSport', 'inEco'].some((k) => v[k] !== 'off') : !!v.hudLayout && v.hudLayout !== 'off') },
+    akakingj_cluster_layouts: { side: 2, off: { show: 'off' }, on: (v) => v.show === 'on' },
+    [STYLES_APP]: { side: 2, off: { enabled: 'off' }, on: (v) => v.enabled === 'on' || v.enabled === true },
+};
+const savedOf = (id) => { try { return JSON.parse(fs.readFileSync(path.join(dataDir(id), 'settings.json'), 'utf8')) || {}; } catch (e) { return {}; } };
+const wholeOn = {};            // (read as each app starts: forkApp)
+function wholeChanged(id, values) {
+    const W = WHOLE[id];
+    if (!W || !REG[id]) return;
+    const was = wholeOn[id];
+    wholeOn[id] = W.on(values || {});
+    if (was || !wholeOn[id]) return;
+    Object.keys(WHOLE).filter((o) => REG[o] && WHOLE[o].side !== W.side && WHOLE[o].on(savedOf(o))).forEach((o) => {
+        wholeOn[o] = false;
+        Object.entries(WHOLE[o].off).forEach(([k, v]) => putIn(o, k, v));
+        appLog('info', 'demo: ' + REG[id].title + ' is on the cluster: ' + REG[o].title + ' switched off');
+    });
+}
 /** a setting of a running app (the front or the background copy), or its settings file (read when it starts) */
 function setIn(id, k, v) {
+    if (WHOLE[id]) wholeChanged(id, Object.assign(savedOf(id), { [k]: v }));
+    putIn(id, k, v);
+}
+function putIn(id, k, v) {
     const ch = App.childId === id && App.child ? App.child : (Bg.get(id) || {}).child;
     if (ch && ch.connected) { try { ch.send({ t: 'set', k, v }); return; } catch (e) { /* gone: the file */ } }
     const f = path.join(dataDir(id), 'settings.json');
@@ -1516,7 +1581,7 @@ function assetOf(root, id, rel) {
 }
 function watchAll() {
     watchers.forEach((w) => w.close());
-    const dirs = [[A, 'apps'], [A, 'kit/runtime'], [B, 'apps'], [B, 'shared'], [B, 'kit/runtime'], [C, 'apps'], [C, 'kit/runtime']].filter(([r]) => r).map(([r, d]) => [r, path.join(r, d)]);
+    const dirs = [[A, 'apps'], [A, 'kit/runtime'], [B, 'apps'], [B, 'shared'], [B, 'kit/runtime'], [C, 'apps'], [C, 'kit/runtime'], [D, 'apps'], [D, 'shared'], [D, 'kit/runtime']].filter(([r]) => r).map(([r, d]) => [r, path.join(r, d)]);
     let t = null, hit = new Set(), rescan = false;
     const kick = (root, dir) => (ev, f) => {
         if (f && /(^|[/\\])\.|~$|\.swp$|\.tmp$/.test(String(f))) return;            // editor temp files

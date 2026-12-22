@@ -13,6 +13,7 @@ rem set APPS_REPO=cauliflowermossgrape/idrive7-apps
 rem set APPS_BRANCH=main
 rem set CLUSTER_REPO=none
 rem set STYLES_REPO=none
+rem set THEMES_REPO=none
 
 rem ---- a private repository: Git for Windows (a GitHub login the first time), or without git a GitHub token that
 rem      can read it - one line in github_token.txt beside this file (sent to api.github.com only) ----
