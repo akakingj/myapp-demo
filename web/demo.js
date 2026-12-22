@@ -704,7 +704,7 @@ const Cluster = (() => {
   const mapRect = () => (panelOn ? win : geo.map);
   // (1.22.1) the map's picture (Waze's stand-in, ChairPlay's window): in the window an app hosts it in (AK Cluster
   // Layouts), else in its own slot under the apps' layers, as on the car - seen where an app leaves it open (AK Cluster
-  // ID8's opening over the slot); the apps' own map layers still only where mapRect() says
+  // Plus' opening over the slot); the apps' own map layers still only where mapRect() says
   const picRect = () => win || (panelOn && !lens ? null : geo.map);
   // (1.25.2) over a whole panel the slot shows only where AK Cluster Plus opens over it; any other app (AK Cluster
   // Layouts with its centre off: the map given back, its layers over the slot) covers it - no map through their glass
