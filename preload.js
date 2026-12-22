@@ -708,7 +708,7 @@ function demoBdc(mod) {
     return Object.assign({}, mod, { Diag: DemoBdc });
 }
 
-/* ---------------- Weather (AK Cluster Themes' repository) ----------------
+/* ---------------- Weather (AK Cluster New's repository) ----------------
    (1.36.0) it asks the internet where this PC is and shows the town: here it is told the demo's street (Seoul City Hall, a
    public place, as demo/road.js HOME), so the PC's own place is neither asked for nor shown or kept. The forecast itself
    is the real one, over the PC's internet. */

@@ -11,7 +11,7 @@
  *   - one car for every app: an automatic drive or your own values (the panel), and each app's settings
  *
  *   node server.js --apps <apps repository> [--cluster <cluster apps repository>] [--styles <AK Cluster Plus's repository>]
- *     [--themes <AK Cluster Themes' repository>]
+ *     [--themes <AK Cluster New's repository>]
  *                  [--data <folder>] [--port 8077] [--no-open]
  *   (Windows: launcher/mgu_demo.bat, which fetches the newest code of the demo and of the repositories you chose first)
  *   (1.24.0: a repository of its own; the apps repository given with --apps - beside it as before when the demo sits in
@@ -39,7 +39,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.36.0';
+const DEMO_VERSION = '1.36.1';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -77,8 +77,8 @@ const C = (() => {
     const c = [o, process.env.DEMO_STYLES].filter(Boolean).map((p) => path.resolve(p));
     return c.find((p) => fs.existsSync(path.join(p, 'apps', STYLES_APP, 'app.json')) && fs.existsSync(path.join(p, 'kit', 'tools', 'build.py'))) || null;
 })();
-/** (1.36.0) AK Cluster Themes' repository (optional): --themes or DEMO_THEMES. Every app
- *  there that no other repository has is listed (AK Cluster Themes, HUD Widgets, Weather). Its kit is its author's own:
+/** (1.36.0) AK Cluster New's repository (optional): --themes or DEMO_THEMES. Every app
+ *  there that no other repository has is listed (AK Cluster New, HUD Widgets, Weather). Its kit is its author's own:
  *  built by it (THEMES_BUILD below) and run with its own hu-stub.js. Without it the demo runs without those apps. */
 const D = (() => {
     const o = opt('--themes', null);
@@ -168,7 +168,7 @@ function buildApp(id) {
     });
 }
 
-/** (1.36.0) an app of AK Cluster Themes' repository. Its build.py makes only the installable package (no --preview-only) and
+/** (1.36.0) an app of AK Cluster New's repository. Its build.py makes only the installable package (no --preview-only) and
  *  wants BMW's oap-sdk beside it; the demo needs neither, so build.py is run as it is with its SDK and dist folders set to
  *  the demo's data (a stand-in for the SDK, as its own bench has): nothing is written into the repository. In Korean when
  *  its kit has Korean, else English. */
@@ -197,7 +197,7 @@ function seedSettings(id, dir) {
     const a = REG[id], v = {};
     if (a.hasDemo) v.demo = 'auto';                 // (the demo's car comes as the car's signals)
     if (a.hasShow && id === 'akakingj_cluster_layouts') v.show = 'on';
-    // (1.36.0) AK Cluster Themes starts with the car and draws the whole cluster: off until a theme is picked, so it does not
+    // (1.36.0) AK Cluster New starts with the car and draws the whole cluster: off until a theme is picked, so it does not
     // lie over AK Cluster; its repository's apps in km/h, °C and bar, 24 h
     if (a.repo === 'D') { v.units = 'metric'; v.clock = '24h'; }
     if (id === 'akakingj_cluster_themes') { v.hudLayout = 'off'; v.byMode = false; }
@@ -393,7 +393,7 @@ function sourcesInfo() {
         // (1.24.0: named by the repository the launcher fetched it from, else by its folder)
         return Object.assign({}, s, { name: s.repo || (root ? path.basename(root) : name) });
     };
-    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster Plus')] : [], D ? [one(D, 'AK Cluster Themes')] : []);
+    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster Plus')] : [], D ? [one(D, 'AK Cluster New's)] : []);
 }
 /** the cluster's glass as the car shows it, from AK Cluster' layout_common.js (its own measurements of the car):
  *  the map's place, the car's bottom strip, the driver camera's cowl, the slanted top corners, the stock warning
@@ -1120,7 +1120,7 @@ function kindChanged(why) {
     d.rpm = K.idle; d.boostActual = K.boostIdle; d.hpfp = K.hpfp[0]; d.timing = K.timing[0];
     vehSend(); toPages(vehMsg());
 }
-/** (1.36.0) the apps that draw the whole cluster: AK Cluster Themes on the one side, AK Cluster and AK Cluster Plus on the
+/** (1.36.0) the apps that draw the whole cluster: AK Cluster New on the one side, AK Cluster and AK Cluster Plus on the
  *  other. Nothing on the car keeps the two sides from lying over each other; here the side switched on last switches the
  *  other one off (on: that app's own settings say it draws; off: the settings that stop it). */
 const WHOLE = {
