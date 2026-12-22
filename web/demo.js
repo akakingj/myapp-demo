@@ -690,6 +690,19 @@ const Stock = (() => {
   return { get on() { return on; }, set(v) { on = v; try { localStorage.setItem(KEY, v ? 'on' : 'off'); } catch (e) { /* this visit */ } } };
 })();
 const VS = '#version 100\nattribute vec2 a_position;\nuniform mat4 u_mvp;\nvarying vec2 v_uv;\nvoid main() {\n    v_uv = vec2(a_position.x, 1.0 - a_position.y);\n    gl_Position = u_mvp * vec4(a_position, 0.0, 1.0);\n}';
+// (1.37.0) an image layer among the effects, in its own place (z) as cluster-render draws it: the panel's were drawn over
+// every effect, so a dial's face lay over its needle
+const IMG_FS = '\u0000image';
+const IMG_SRC = 'precision mediump float;\nvarying vec2 v_uv;\nuniform sampler2D u_img;\nuniform float u_op;\nvoid main() { vec4 c = texture2D(u_img, v_uv); gl_FragColor = vec4(c.rgb, c.a * u_op); }';
+/** a layer's place, turned about its pivot (L.rot: degrees clockwise; L.px0, L.py0 in its px, else its middle) */
+function mvpOf(L, W, H) {
+  if (!L.rot) return new Float32Array([2 * L.w / W, 0, 0, 0, 0, 2 * L.h / H, 0, 0, 0, 0, 1, 0, 2 * L.x / W - 1, 1 - 2 * (L.y + L.h) / H, 0, 1]);
+  const a = L.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), px = L.px0 == null ? L.w / 2 : L.px0, py = L.py0 == null ? L.h / 2 : L.py0;
+  // (the quad's 0,0 is the layer's bottom left; y down in px)
+  const at = (x, y) => [L.x + px + (x - px) * c - (y - py) * s, L.y + py + (x - px) * s + (y - py) * c];
+  const o = at(0, L.h), r = at(L.w, L.h), u = at(0, 0);
+  return new Float32Array([2 * (r[0] - o[0]) / W, -2 * (r[1] - o[1]) / H, 0, 0, 2 * (u[0] - o[0]) / W, -2 * (u[1] - o[1]) / H, 0, 0, 0, 0, 1, 0, 2 * o[0] / W - 1, 1 - 2 * o[1] / H, 0, 1]);
+}
 const CLS = { ambient: 0, content: 1, overlay: 2, alert: 3 };
 const APP_ORDER = ['akakingj_cluster_layouts', 'akakingj_cluster_centre', 'akakingj_cluster_info'];
 const Cluster = (() => {
@@ -726,8 +739,9 @@ const Cluster = (() => {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     const program = (id) => {
       if (progs[id]) return progs[id];
-      if (!FS[id]) return { bad: true };
-      const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS[id])); gl.linkProgram(p);
+      const src = id === IMG_FS ? IMG_SRC : FS[id];
+      if (!src) return { bad: true };
+      const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, src)); gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { errors.add('link: ' + gl.getProgramInfoLog(p)); return (progs[id] = { bad: true }); }
       const smp = [];      // its samplers, each given a texture at every draw
       for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
@@ -759,10 +773,13 @@ const Cluster = (() => {
         gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         const T = performance.now() / 1000;
         for (const [app, L] of list) {
-          const pr = program(L.fs); if (pr.bad) continue;
+          const pr = program(L.kind === 'image' ? IMG_FS : L.fs); if (pr.bad) continue;
+          const pic = L.kind === 'image' ? texture(app + '/' + L.k, { fmt: 'rgba8', w: L.iw, h: L.ih, smp: 'bilinear' }) : null;
+          if (L.kind === 'image' && !pic) continue;
           gl.useProgram(pr.p);
           gl.enableVertexAttribArray(pr.aloc); gl.vertexAttribPointer(pr.aloc, 2, gl.FLOAT, false, 0, 0);
-          gl.uniformMatrix4fv(pr.mvp, false, new Float32Array([2 * L.w / W, 0, 0, 0, 0, 2 * L.h / H, 0, 0, 0, 0, 1, 0, 2 * L.x / W - 1, 1 - 2 * (L.y + L.h) / H, 0, 1]));
+          gl.uniformMatrix4fv(pr.mvp, false, mvpOf(L, W, H));
+          if (pic) { gl.uniform1f(loc(pr, 'u_op', false), L.op == null ? 1 : L.op); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, pic); pr.smp.forEach(({ l }) => gl.uniform1i(l, 0)); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); continue; }
           // (1.25.3) each layer its own values, as cluster-render keeps them: the layers of one shader share its program
           // here, so a value the layer before set and this one does not (AK Cluster' cruise mark u_cc, sent to the
           // speedometer only) goes back to 0 - else the next gauge of the same kind drew the speedometer's green mark
@@ -814,7 +831,7 @@ const Cluster = (() => {
     const on = (t, kind) => vis.filter(([, L]) => L.target === t && L.kind === kind);
     // (the cluster as stock: the apps' whole-panel layers left out, their map layers kept, as the stock cluster shows them)
     const panelFx = Stock.on ? [] : on('panel', 'effect');
-    if (R.panel) R.panel.draw(panelFx, assets, 1920, 720);
+    if (R.panel) R.panel.draw(Stock.on ? [] : vis.filter(([, L]) => L.target === 'panel' && (L.kind === 'effect' || L.kind === 'image')), assets, 1920, 720);
     panelOn = panelFx.length > 0;
     lens = panelFx.some(([a]) => a === 'akakingj_cluster_id8');
     const mr = mapRect();
@@ -825,14 +842,14 @@ const Cluster = (() => {
     Held.hud = all.some(([, L]) => L.target === 'hud');
     if (R.hud) R.hud.draw(hudFx, assets, 800, 480);
     timeUsed = vis.some(([, L]) => L.kind === 'effect' && FS[L.fs] && /u_time/.test(FS[L.fs]));
-    // images: the panel's and the map's over the cluster, the HUD's on the HUD
+    // images: the map's over the cluster, the HUD's on the HUD
     const o = $('#ovl').getContext('2d'); o.clearRect(0, 0, 1920, 720);
     const h = $('#hud2d').getContext('2d'); h.clearRect(0, 0, 800, 480);
     if (hudFx.length) h.drawImage(hudGl, 0, 0);
     vis.filter(([, L]) => L.kind === 'image').forEach(([app, L]) => {
       const cv = imageOf(app + '/' + L.k, L);
       if (!cv) return;
-      if (Stock.on && L.target === 'panel') return;
+      if (L.target === 'panel' && (Stock.on || R.panel)) return;       // (drawn among the effects above)
       const g = L.target === 'hud' ? h : o;
       let x = L.x, y = L.y, w = L.w, hh = L.h;
       if (L.target === 'map') { if (!mr) return; const k = mr.w / 1088, ky = mr.h / 480; x = mr.x + L.x * k; y = mr.y + L.y * ky; w = L.w * k; hh = L.h * ky; }
@@ -1200,7 +1217,7 @@ $('#clearlog').onclick = () => $('#log').replaceChildren();
  * Sizes in the screen's 1920 x 720 px (emu.css .pk-*). */
 // the order of the tiles on the car (the user's photo of it); apps not listed follow by name
 // (the demo: Car profile and the AK Cluster apps first, then the car's own order)
-const ORDER = ['car_profile', 'akakingj_cluster_layouts', 'akakingj_cluster_centre', 'akakingj_cluster_info', 'akakingj_cluster_themes', 'brake_test', 'warmup', 'service', 'redline', 'gforce', 'ak_water_cup', 'ak_air_flow', 'edrive', 'dyno', 'dtc_scanner', 'draggy', 'doom', 'car_vitals'];
+const ORDER = ['car_profile', 'akakingj_cluster_layouts', 'akakingj_cluster_centre', 'akakingj_cluster_info', 'akakingj_cluster_themes', 'idv7lol', 'brake_test', 'warmup', 'service', 'redline', 'gforce', 'ak_water_cup', 'ak_air_flow', 'edrive', 'dyno', 'dtc_scanner', 'draggy', 'doom', 'car_vitals'];
 const PK = { cols: 5, row: 236, padTop: 18, padBottom: 30, view: 640, track: 590 };   // (emu.css: grid rows, padding, .pk-body / .pk-bar height)
 const P = { tiles: [], focus: 0, scroll: 0, busy: null, shown: false };
 // (1.24.0) the user's order (a tile held and dragged; kept in the demo's data): its apps first, new ones after in the car's order

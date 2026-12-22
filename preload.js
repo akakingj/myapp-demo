@@ -427,6 +427,8 @@ function demoRender(mod) {
             this.closed = false;
             if (this.ready) return;
             this.connected = true; this.ready = true; this.backend = 'demo'; this.targets = 'panel map hud';
+            // (1.37.0) AK Cluster Store asks the map's size and whether layers can host it, before it opens its map window
+            if (APP_ID === 'idv7lol') { this.targets = 'panel:1920x720,map:1088x480,hud:800x480'; this.hostLayers = true; }
             setImmediate(() => { if (!this.closed) { this.emit('ready'); this.emit('target', 'panel', 'shown', this.app, '', false, false); } });
         }
         close() { this.closed = true; this.ready = false; this.connected = false; }
@@ -435,6 +437,18 @@ function demoRender(mod) {
         _send() {}
         _pump() {}
         status() { setImmediate(() => this.emit('status', 'MGU demo: the cluster drawn on the PC')); }
+        host(ref, opts, ...a) {
+            const ok = super.host(ref, opts, ...a);
+            if (ok && APP_ID === 'idv7lol' && typeof ref === 'string') setImmediate(() => { if (!this.closed) this.emit('hosting', opts.target, { into: ref, target: opts.target, state: 'live' }); });
+            return ok;
+        }
+        // (1.37.0) the page draws no ETC2 pictures (AK Cluster Store's animations): refused as a renderer without them does,
+        // and the app sends the picture again as RGBA
+        bind(ref, ...a) {
+            const r = super.bind(ref, ...a), asset = this.layers.get(a[1]);
+            if (asset && asset.kind === 'asset' && /^etc2/.test(asset.opts.format || '')) setImmediate(() => { if (!this.closed && this.layers.has(ref)) this.emit('layer', ref, 'error', asset.opts.format + ' texture: not drawn by the MGU demo'); });
+            return r;
+        }
         pixels(ref, rects, px) { const ok = super.pixels(ref, rects, px); if (ok) this._rev.set(ref, (this._rev.get(ref) || 0) + 1); return ok; }
     }
     Object.defineProperty(DemoRender, '__demoRender', { value: true });
@@ -457,8 +471,10 @@ function snapshot() {
             if (l.kind === 'asset') {
                 Object.assign(L, { w: o.w, h: o.h, fmt: o.format || 'rgba8', smp: o.sampling || 'nearest' });
             } else {
-                Object.assign(L, { cls: o.klass || 'content', z: o.z || 0, x: o.x || 0, y: o.y || 0, w: o.w || 0, h: o.h || 0, vis: o.visible !== false, op: o.opacity === undefined ? 1 : o.opacity });
+                Object.assign(L, { cls: o.klass || 'content', z: o.z || 0, x: o.x || 0, y: o.y || 0, w: o.w || 0, h: o.h || 0, vis: o.visible !== false && o.visible !== 0, op: o.opacity === undefined ? 1 : o.opacity });
                 if (o.contend) L.contend = 1;
+                // (1.37.0) a layer turned about its pivot (degrees clockwise; the pivot in the layer's px, else its middle)
+                if (Number(o.rotate)) { L.rot = Number(o.rotate); if (o.px !== undefined) L.px0 = Number(o.px); if (o.py !== undefined) L.py0 = Number(o.py); }
                 if (l.kind === 'effect') {
                     let id = fsIds.get(o.fs);
                     if (id === undefined) { id = APP_ID + '#' + fsIds.size; fsIds.set(o.fs, id); fsNew[id] = o.fs; }
@@ -708,20 +724,6 @@ function demoBdc(mod) {
     return Object.assign({}, mod, { Diag: DemoBdc });
 }
 
-/* ---------------- Weather (AK Cluster New's repository) ----------------
-   (1.36.0) it asks the internet where this PC is and shows the town: here it is told the demo's street (Seoul City Hall, a
-   public place, as demo/road.js HOME), so the PC's own place is neither asked for nor shown or kept. The forecast itself
-   is the real one, over the PC's internet. */
-const demoNet = (mod) => {
-    class DemoNet extends mod.Net {
-        getJson(url, ...a) {
-            if (/^https:\/\/(get\.geojs\.io|ipapi\.co)\//.test(String(url))) return Promise.resolve({ status: 200, json: { latitude: 37.566, longitude: 126.978, city: 'Seoul', region: '', country_code: 'KR' } });
-            return super.getJson(url, ...a);
-        }
-    }
-    return Object.assign({}, mod, { Net: DemoNet });
-};
-
 /* ---------------- the hooks, by the module's file ---------------- */
 // (marks are own properties: a class's static is inherited - ClusterRender extends EventEmitter)
 function own(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -743,7 +745,6 @@ const ours = function (request, parent, isMain) {
     if (base === 'cluster_render_client.js' && mod && typeof mod.ClusterRender === 'function') return swap(mod, demoRender);
     if (base === 'data.js' && mod && typeof mod.startData === 'function') return swap(mod, wrapData);
     if (base === 'adas_feed.js' && mod && typeof mod.startFeed === 'function') return swap(mod, wrapFeed);
-    if (base === 'net.js' && process.env.DEMO_APP === 'weather' && mod && typeof mod.Net === 'function') return swap(mod, demoNet);
     if (base === 'readonly-diag.js' && ID8 && mod && typeof mod.ReadOnlyDiag === 'function') return swap(mod, demoDiag);
     if (base === 'diag.js' && AMB && mod && typeof mod.Diag === 'function') return swap(mod, demoBdc);
     return mod;

@@ -56,6 +56,7 @@ apps=cauliflowermossgrape/idrive7-apps
 cluster=none
 styles=none
 themes=none
+store=none
 ```
 
 | 줄 | 내용 |
@@ -64,29 +65,39 @@ themes=none
 | `cluster` | 계기판 앱 저장소 (`apps/<앱>`, `tools/mgu/stage.js`). `none`이면 순정 계기판 모형만 나옵니다 |
 | `styles` | `akakingj_cluster_id8` 앱이 든 저장소 (선택). 그 저장소에서는 이 앱 하나만 빌드합니다 |
 | `themes` | AK Cluster New 앱이 든 저장소 (선택, 예: `akakingj/myapp-cluster-new`). 예전 `demo_repos.txt`에는 이 줄이 없으니 직접 넣습니다 |
+| `store` | AK Cluster Store(`idv7lol`) 앱이 든 저장소 (선택, 예: `akakingj/myapp-cluster-store`). 예전 `demo_repos.txt`에는 없으니 직접 넣습니다 |
 
 - 주소는 `계정/저장소`, `https://github.com/계정/저장소`, `.../tree/브랜치` 모두 됩니다. 브랜치는 `@브랜치`로 붙입니다.
-- 주소를 바꾸면 다음 실행 때 새 저장소에서 받아 `src\`의 같은 자리(`apps`, `cluster`, `styles`, `themes`)를 바꿉니다.
-- `mgu_demo.bat` 위쪽의 `APPS_REPO`, `CLUSTER_REPO`, `STYLES_REPO`, `THEMES_REPO`(와 `_BRANCH`)를 켜면 그 값이 파일보다 앞섭니다.
+- 주소를 바꾸면 다음 실행 때 새 저장소에서 받아 `src\`의 같은 자리(`apps`, `cluster`, `styles`, `themes`, `store`)를 바꿉니다.
+- `mgu_demo.bat` 위쪽의 `APPS_REPO`, `CLUSTER_REPO`, `STYLES_REPO`, `THEMES_REPO`, `STORE_REPO`(와 `_BRANCH`)를 켜면 그 값이 파일보다 앞섭니다.
 - 데모 자신을 받는 곳은 `DEMO_REPO`, `DEMO_BRANCH`이고, 기본은 `akakingj/myapp-demo`, `main`입니다.
 
-## AK Cluster New · HUD Widgets · Weather (`themes`) (1.36.0)
+## AK Cluster New (`themes`) (1.36.0)
 
 `demo_repos.txt`의 `themes`(직접 실행: `--themes 폴더`)에 저장소를 넣으면 그 저장소의 앱도 앱 목록에 나옵니다.
 
 | 앱 | 데모에서 |
 |---|---|
 | **AK Cluster New**(예전 AK Cluster Themes) | 계기판 전체 테마 11종(Apex, Veloce, Circuit, Aero, Vetro, Hexa, Giallo, Rosso, Viaggio, Notte, Pista). 차와 함께 켜지는 앱이라 늘 배경에서 돕니다 |
-| **HUD Widgets** | HUD에 기어 · 온도 · 부스트 등 |
-| **Weather** | 가운데 화면의 날씨. PC의 인터넷으로 실제 예보를 받습니다 |
 
 - **테마 켜기**: AK Cluster New를 열고 테마를 고릅니다. 처음에는 **Off**(순정 계기판)입니다.
-- **계기판은 한쪽만**: 테마를 켜면 AK Cluster · AK Cluster Plus의 계기판 표시가 꺼지고, 그 둘 중 하나를 켜면 테마가 꺼집니다.
+- **계기판은 한쪽만**: AK Cluster New, AK Cluster Store, AK Cluster(· Plus) 가운데 마지막에 켠 쪽만 남고 나머지는 꺼집니다.
   이것은 데모가 해 주는 일입니다. 차에서는 앱끼리 서로 끄지 않으니 하나만 켜 두세요.
 - 처음 실행할 때 단위는 km/h · °C · bar, 시계는 24시간입니다. 이 저장소의 키트에는 한국어가 없어서 화면 글자는 영어입니다.
-- **Weather의 위치**: 이 앱은 인터넷 주소로 위치를 찾는데, 데모에서는 PC의 위치를 묻지 않고 늘 서울(데모 거리)로 답합니다.
 - 빌드: 그 저장소의 `kit/tools/build.py`를 그대로 쓰되, BMW oap-sdk 자리에 빈 파일을 두고 결과를 데모의 데이터 폴더
   (`themes\`)에 만듭니다. 저장소 폴더에는 아무것도 쓰지 않고, 여기서 만든 것은 차에 설치할 수 없습니다.
+
+## AK Cluster Store (`store`) (1.37.0)
+
+`demo_repos.txt`의 `store`(직접 실행: `--store 폴더`)에 저장소를 넣으면 앱 목록에 나옵니다.
+
+- **켜기**: AK Cluster Store를 열고 **Show**를 누르면 고른 테마가 계기판에 나옵니다. 들어 있는 테마는 16종이고, 처음에는 꺼져 있습니다.
+- 지도 자리가 있는 테마(Map View, Giallo)에는 데모의 지도(Waze 모형)가 나옵니다.
+- 앱의 **Store** 탭(온라인 테마 받기)은 차의 인터넷 연결(mgu-uplink)이 필요해서 데모에서는 확인하지 않았습니다.
+- 시계는 이 PC의 시간대로 맞춥니다(앱의 기본은 UTC). 저장소에 한글 글꼴이 없어서 화면 글자는 영어입니다.
+- 저장소의 앱 가운데 `idv7lol`만 실행합니다. PC 프로그램인 `studio`는 데모 대상이 아닙니다.
+- 이 앱을 맞추면서 데모의 계기판 그리기도 차와 같게 고쳤습니다: 그림 레이어를 순서(z)대로 그리고(전에는 늘 맨 위라 바늘을 덮음),
+  기울인 레이어(`rotate`)를 그리고, `visible: 0`도 숨김으로 봅니다.
 
 ## 비공개 저장소
 
@@ -441,7 +452,7 @@ ChairPlay의 코드는 쓰지 않습니다.
 직접 실행:
 
 ```
-node server.js --apps <앱 저장소 폴더> [--cluster <계기판 앱 저장소 폴더>] [--styles <폴더>] [--themes <폴더>] [--data <폴더>] [--port 8077] [--no-open]
+node server.js --apps <앱 저장소 폴더> [--cluster <계기판 앱 저장소 폴더>] [--styles <폴더>] [--themes <폴더>] [--store <폴더>] [--data <폴더>] [--port 8077] [--no-open]
 ```
 
 ## 라이선스
