@@ -51,6 +51,51 @@ try { gfxMod = await import('./gfx/mgu-gfx.js'); await newGfx(null); } catch (e)
 /* ---------------- WebSocket ---------------- */
 let ws = null;
 const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+// (1.35.0) The panel and the physical stalk share ONE hold state. Release only after the last source is released.
+const BC = (() => {
+  const sources = new Map();
+  let down = false, releaseOnReconnect = false;
+  function sync() {
+    const next = [...sources.values()].some(s => s.pointers.size || s.keys.size);
+    if (next === down) return;
+    down = next;
+    if (ws && ws.readyState === 1) send({ t: 'key', k: 'bc', down });
+    else if (!down) releaseOnReconnect = true;
+  }
+  function clear() {
+    for (const s of sources.values()) { s.pointers.clear(); s.keys.clear(); }
+    sync();
+  }
+  window.addEventListener('blur', clear);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
+  function bind(target) {
+    const s = { pointers: new Set(), keys: new Set() };
+    sources.set(target, s);
+    target.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      target.focus({ preventScroll: true });
+      try { target.setPointerCapture(e.pointerId); } catch (_) { /* already ended */ }
+      s.pointers.add(e.pointerId); sync();
+    });
+    const up = e => { s.pointers.delete(e.pointerId); sync(); };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => target.addEventListener(ev, up));
+    target.addEventListener('keydown', e => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      e.preventDefault(); e.stopPropagation(); s.keys.add(e.key); sync();
+    });
+    target.addEventListener('keyup', e => {
+      if (e.key !== ' ' && e.key !== 'Enter') return;
+      e.preventDefault(); e.stopPropagation(); s.keys.delete(e.key); sync();
+    });
+    target.addEventListener('blur', () => { s.keys.clear(); sync(); });
+    // A click is not a second press; down/up already carry the actual held interval.
+    target.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); });
+  }
+  return { bind, clear, reconnected() {
+    if (releaseOnReconnect) { send({ t: 'key', k: 'bc', down: false }); releaseOnReconnect = false; }
+  } };
+})();
 const Held = { hud: false };        // (1.26.0) an app holds the HUD's slot (its layers on 'hud')
 const S = { apps: [], order: null, app: null, spec: null, values: {}, stack: [], closed: true, status: 'connecting', conn: { on: false }, focus: null, titles: {}, auto: [] };
 // what arrived from the app (for the stats and "renderer not built")
@@ -61,14 +106,14 @@ const NAMES = { 1: 'HELLO', 2: 'PLACE', 3: 'SHOW', 4: 'ATLAS', 5: 'RAMP', 6: 'LA
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { send({ t: 'fps', n: 60 }); conn(true); };
+  ws.onopen = () => { send({ t: 'fps', n: 60 }); BC.reconnected(); conn(true); };
   ws.onmessage = (e) => {
     if (typeof e.data === 'string') { onText(JSON.parse(e.data)); return; }
     if (awaitReset) return;
     const u8 = new Uint8Array(e.data);
     if (pending) pending.push(u8); else onBinary(u8);
   };
-  ws.onclose = () => { conn(false); setStatus('disconnected'); setTimeout(connect, 1000); };
+  ws.onclose = () => { BC.clear(); conn(false); setStatus('disconnected'); setTimeout(connect, 1000); };
 }
 function conn(on) { const c = $('#conn'); c.textContent = on ? '연결됨' : '데모 꺼짐'; c.className = 'pill ' + (on ? 'running' : 'disconnected'); }
 
@@ -469,7 +514,10 @@ function paintKeys() {
   const k = Car.keys || {};
   segSync($('#mModeSeg'), (Car.extra && Car.extra.mMode) || 'road');
   segSync($('#wheelHeatSeg'), !!(Car.extra && Car.extra.wheelHeat));
-  $('#bcBtn').classList.toggle('on', !!k.bc);
+  document.querySelectorAll('#bcBtn, [data-stalk="bc"]').forEach(b => {
+    b.classList.toggle('on', !!k.bc);
+    b.setAttribute('aria-pressed', String(!!k.bc));
+  });
   $('#keyNote').textContent = k.cancel ? 'CANCEL 누르는 중' : k.bc ? 'BC 누르는 중' : '';
 }
 function seg(box, items, onPick) {
@@ -532,11 +580,7 @@ function buildCar() {
   // (1.34.0) M MODE, the steering wheel heating, the BC button (held: down while the mouse or a finger is on it)
   seg($('#mModeSeg'), [['road', 'ROAD'], ['sport', 'SPORT'], ['track', 'TRACK']], (v) => send({ t: 'extra', k: 'mMode', v }));
   seg($('#wheelHeatSeg'), [[false, '열선 끔'], [true, '열선 켬']], (v) => send({ t: 'extra', k: 'wheelHeat', v }));
-  {
-    const bc = $('#bcBtn'), set = (down) => send({ t: 'key', k: 'bc', down });
-    bc.addEventListener('pointerdown', (e) => { bc.setPointerCapture(e.pointerId); set(true); });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => bc.addEventListener(ev, () => set(false)));
-  }
+  BC.bind($('#bcBtn'));
   // (1.32.0) the ambient light's colour as BMW's menu sets it (Ambient config takes it as the driver's own)
   seg($('#ambSlotSeg'), Array.from({ length: 12 }, (_, i) => [i + 1, String(i + 1)]), (v) => send({ t: 'extra', k: 'ambSlot', v }));
   // (1.31.0) the engine's tests
@@ -1424,7 +1468,7 @@ const clock = () => { $('#hmi-clock').textContent = new Date().toLocaleTimeStrin
 setInterval(clock, 10000); clock();
 
 // the driver's seat beside the cluster (the wheel, the pedals, the centre console); the cluster's lights; the HUD's picture
-Cockpit = makeCockpit({ $, el, ctl: Ctl, manualSet, send, car: Car });
+Cockpit = makeCockpit({ $, el, ctl: Ctl, manualSet, send, car: Car, bindBc: BC.bind });
 Lights = makeLights({ $, el, send, car: Car });
 Hud = makeHud({ $ });
 MapView = makeMapView({ cv: $('#mapCv'), get: () => ({ v: Car.v || {}, x: Car.extra || {}, nav: Car.nav, world: Car.world, side: Car.side || null }) });

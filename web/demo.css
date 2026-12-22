@@ -247,11 +247,6 @@ details.sub[open] > summary { color: var(--text); }
 .ck-accel .ck-mv { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .1s linear, filter .1s; }
 .ck-brake .ck-mv { transform-box: fill-box; transform-origin: 50% 0; transition: transform .1s linear, filter .1s; }
 .ck-accel, .ck-brake { cursor: ns-resize; }
-.ck-ind { position: absolute; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 13px; color: #5d4a22; background: #16191d; border: 1px solid var(--line); cursor: pointer; z-index: 1; }
-.ck-ind.l { left: 8px; } .ck-ind.r { right: 8px; }
-.ck-ind.on { color: #ffb02e; border-color: #8a6a24; animation: ck-blink .638s linear infinite; }
-/* (1.31.0) the car's beat: lit 335 ms, dark 303 */
-@keyframes ck-blink { 0%, 52.4% { color: #ffb02e; border-color: #8a6a24; } 52.5%, 100% { color: #5d4a22; border-color: var(--line); } }
 .ck-knob { transition: transform .08s ease-out; cursor: pointer; }
 .ck-knob .ck-pad { transition: filter .08s; }
 .ck-knob.pressed .ck-pad { filter: brightness(2.2); }
@@ -312,8 +307,6 @@ body.real .ck-card { position: absolute; background: none; border: 0; border-rad
 body.real .ck-title { display: none; }
 body.real .ck-wheel { left: calc(var(--k) * 205px); top: calc(var(--k) * 664px); width: calc(var(--k) * 550px); height: calc(var(--k) * 550px); z-index: 2; }
 body.real .ck-wheel .ck-foot { display: none; }
-body.real .ck-wheel .ck-ind { width: calc(var(--k) * 46px); height: calc(var(--k) * 46px); font-size: calc(var(--k) * 20px); top: calc(var(--k) * 170px); transform: none; }
-body.real .ck-wheel .ck-ind.l { left: calc(var(--k) * -10px); } body.real .ck-wheel .ck-ind.r { right: calc(var(--k) * -10px); }
 body.real .ck-pedals { left: calc(var(--k) * 18px); top: calc(var(--k) * 790px); width: calc(var(--k) * 175px); height: calc(var(--k) * 205px); z-index: 3; }
 body.real .ck-pedals .ck-foot { font-size: max(9px, calc(var(--k) * 12px)); }
 body.real .ck-ctl { left: calc(var(--k) * 880px); top: calc(var(--k) * 690px); width: calc(var(--k) * 600px); height: calc(var(--k) * 305px); z-index: 1; }
@@ -405,8 +398,6 @@ body.real #stage { box-shadow: 0 0 0 calc(var(--k) * 6px) #090b0e, 0 0 0 calc(va
 body.real #kombi { background: linear-gradient(155deg,#363c44 0%,#101317 14%,#06080b 65%,#252a30 100%); border-radius: calc(var(--k) * 22px); box-shadow: inset 0 1px 0 #abb1b94d, 0 calc(var(--k) * 12px) calc(var(--k) * 22px) #000d; }
 body.real #cluster { border-radius: calc(var(--k) * 15px); box-shadow: 0 0 0 calc(var(--k) * 4px) #030405, inset 0 0 0 1px #6c737d33; }
 body.real .ck-wheel { left: calc(var(--k) * 232px); top: calc(var(--k) * 668px); width: calc(var(--k) * 450px); height: calc(var(--k) * 450px); z-index: 3; }
-body.real .ck-wheel .ck-ind { top: calc(var(--k) * 170px); width: calc(var(--k) * 42px); height: calc(var(--k) * 42px); }
-body.real .ck-wheel .ck-ind.l { left: calc(var(--k) * -15px); } body.real .ck-wheel .ck-ind.r { right: calc(var(--k) * -15px); }
 body.real .ck-pedals { left: calc(var(--k) * 20px); top: calc(var(--k) * 784px); width: calc(var(--k) * 183px); height: calc(var(--k) * 204px); }
 body.real .ck-ctl { left: calc(var(--k) * 866px); top: calc(var(--k) * 688px); width: calc(var(--k) * 630px); height: calc(var(--k) * 306px); }
 body.real .ck-card:not(.ck-pedals) .ck-svg { filter: drop-shadow(0 calc(var(--k) * 6px) calc(var(--k) * 6px) #000b); }
@@ -414,8 +405,6 @@ body.real .ck-foot { color: #b8c1ca; text-shadow: 0 1px 2px #000; }
 body.real.scene-night .ck-svg { filter: brightness(.88) drop-shadow(0 calc(var(--k)*5px) calc(var(--k)*5px) #000b); }
 /* Tactile control faces without changing button hit areas or state colors. */
 .ck-card { background: radial-gradient(ellipse at 50% 32%,#252a31 0%,#14171c 63%,#0c0f13 100%); }
-.ck-ind { border-color:#69727c; color:#c99c43; background:linear-gradient(#333941,#101317); box-shadow:inset 0 1px 0 #ffffff24,0 2px 6px #0008; }
-.ck-ind.on { color:#ffd06f; box-shadow:0 0 10px #ffb02e65; }
 .ck-btn.off text { fill:#858d96; }
 .ck-btn .ck-led { fill:#303840; stroke:none; }
 .ck-btn.on .ck-led { fill:#ff9d50; filter:drop-shadow(0 0 2px #ffae65); }
@@ -454,10 +443,6 @@ body.real .chamber { background:#040506; }
 body.real #cluster { box-shadow:none; border-radius:calc(var(--k)*15px); }
 body.real #stage { box-shadow:0 0 0 calc(var(--k)*1.5px) #05070a; border-radius:calc(var(--k)*7px); }
 body.real .ck-wheel { left:calc(var(--k)*269px); top:calc(var(--k)*548px); width:calc(var(--k)*442px); height:calc(var(--k)*442px); z-index:3; }
-body.real .ck-wheel .ck-ind { top:calc(var(--k)*186px); width:calc(var(--k)*44px); height:calc(var(--k)*25px); border-radius:calc(var(--k)*6px); font-size:calc(var(--k)*14px); opacity:.85; }
-body.real .ck-wheel .ck-ind.l { left:calc(var(--k)*-19px); }
-body.real .ck-wheel .ck-ind.r { right:calc(var(--k)*-19px); }
-body.real .ck-wheel .ck-ind.on { opacity:1; }
 body.real .ck-pedals { left:calc(var(--k)*60px); top:calc(var(--k)*787px); width:calc(var(--k)*170px); height:calc(var(--k)*190px); }
 body.real .ck-ctl { left:calc(var(--k)*936px); top:calc(var(--k)*753px); width:calc(var(--k)*382px); height:calc(var(--k)*242px); }
 body.real .ck-ctl .ck-foot { font-size:max(9px,calc(var(--k)*12px)); text-shadow:0 1px 3px #000; }
@@ -529,3 +514,18 @@ body.real #hazardDash {
 #hazardDash:hover { box-shadow:inset 0 0 0 1px #ff6c6655; }
 #hazardDash:focus-visible { outline:2px solid #fbc8a4; outline-offset:2px; }
 #hazardDash.flash > svg { opacity:1; filter:drop-shadow(0 0 calc(var(--k)*4px) #ff342c); color:#ff6558; }
+
+/* (1.35.0) Steering-column stalks. The widened SVG keeps their ends visible; in the cabin the rim retains its original size and centre. */
+body.real .ck-wheel { left:calc(var(--k)*189px); width:calc(var(--k)*602px); height:calc(var(--k)*442px); pointer-events:none; }
+body.real .ck-wheel .ck-rot, body.real .ck-wheel .ck-stalk-key { pointer-events:auto; }
+.ck-stalk-key { cursor:pointer; touch-action:none; outline:none; }
+.ck-stalk-hit { fill:transparent; stroke:transparent; pointer-events:all; }
+.ck-stalk-key:hover .ck-stalk-hit, .ck-stalk-key:focus-visible .ck-stalk-hit { fill:#ffffff0e; stroke:#c7e3fc88; stroke-width:.65; }
+.ck-bc-face, .ck-bc-print, .ck-stalk-arrow { pointer-events:none; }
+.ck-bc-key.on .ck-bc-face { fill:#476676; stroke:#bbddf1; }
+.ck-bc-key.on .ck-bc-print { fill:#fff; }
+.ck-stalk-ind { color:#d5d9df; pointer-events:none; }
+.ck-turn-stalk { cursor:ns-resize; }
+.ck-turn-stalk.drag-up [data-mark="right"], .ck-turn-stalk.drag-down [data-mark="left"] { color:#fff; filter:drop-shadow(0 0 2px #c7e3fc); }
+.ck-stalk-ind.on { color:#ffb552; animation:stalk-blink .638s linear infinite; }
+@keyframes stalk-blink { 0%,52.4% {color:#ffb552;} 52.5%,100% {color:#b0b5bb;} }

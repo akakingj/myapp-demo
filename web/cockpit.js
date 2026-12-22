@@ -9,7 +9,31 @@ const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /* ---------------- the drawings (viewBox units; each turns or moves about its own centre) ---------------- */
 const WHEEL = `
-<svg class="ck-svg g20-wheel-svg" viewBox="-110 -110 220 220" aria-label="G20 전기형 M 스포츠 핸들">
+<svg class="ck-svg g20-wheel-svg" viewBox="-150 -110 300 220" aria-label="G20 전기형 M 스포츠 핸들 및 좌우 레버">
+  <defs>
+    <linearGradient id="stalkShaft" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#51565b"/><stop offset=".13" stop-color="#2c3035"/><stop offset=".45" stop-color="#1b1d21"/><stop offset=".78" stop-color="#111316"/><stop offset="1" stop-color="#07090b"/>
+    </linearGradient>
+    <linearGradient id="stalkGrip" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#656a70"/><stop offset=".10" stop-color="#383c41"/><stop offset=".38" stop-color="#24272c"/><stop offset=".8" stop-color="#15181c"/><stop offset="1" stop-color="#080a0c"/>
+    </linearGradient>
+    <radialGradient id="stalkTip" cx=".22" cy=".22" r=".9">
+      <stop stop-color="#45494e"/><stop offset=".72" stop-color="#202328"/><stop offset="1" stop-color="#0d0f12"/>
+    </radialGradient>
+  </defs>
+  <!-- (1.35.0) Stalks live on the steering column, behind the rotating rim. They are deliberately not children of ck-rot. -->
+  <g class="ck-column-stalks" transform="translate(0 -10.2) scale(1 .70)" stroke-linejoin="round" aria-hidden="true">
+    <path d="M-58 -20Q-78 -18 -97 -25L-116 -32 -115 -47 -89 -38Q-72 -32 -58 -33Z" fill="url(#stalkShaft)" stroke="#101216" stroke-width="1"/>
+    <path d="M-138 -50Q-142 -50 -143 -45L-143 -23Q-143 -19 -139 -18L-107 -18Q-103 -19 -103 -23L-104 -43Q-105 -48 -110 -49Z" fill="url(#stalkGrip)" stroke="#090b0e" stroke-width="1.2"/>
+    <path d="M-135 -49L-111 -48Q-106 -48 -106 -44" fill="none" stroke="#8b9299" stroke-opacity=".65" stroke-width=".65"/>
+    <path d="M-128 -49V-19M-130 -49V-19" stroke="#090b0d" stroke-width=".8"/>
+    <path d="M58 -33Q73 -32 89 -38L115 -47 116 -32 97 -25Q78 -18 58 -20Z" fill="url(#stalkShaft)" stroke="#101216" stroke-width="1"/>
+    <path d="M108 -49L138 -50Q143 -50 143 -45V-23Q143 -19 139 -18H109Q104 -19 104 -23V-43Q104 -48 108 -49Z" fill="url(#stalkGrip)" stroke="#090b0e" stroke-width="1.2"/>
+    <path d="M110 -48L138 -49" stroke="#8b9299" stroke-opacity=".64" stroke-width=".65"/>
+    <path d="M130 -49V-19M133 -49V-19M137 -49V-19" stroke="#090b0d" stroke-width=".9"/>
+    <path d="M109 -39Q117 -43 125 -39L123 -30H111Z M117 -30L122 -40" fill="none" stroke="#ced4d9" stroke-width="1.1" stroke-linecap="round"/>
+    <text x="117" y="-23.2" text-anchor="middle" font-family="system-ui,sans-serif" font-size="5.2" font-weight="650" fill="#c6ccd2">AUTO</text>
+  </g>
   <g class="ck-rot" data-part="wheel">
     <image href="assets/g20-wheel.png" x="-106" y="-106" width="212" height="212" preserveAspectRatio="xMidYMid meet"/>
     <!-- This real-looking photo is the rotating rim/pad, not a static background: the left cruise button is a live hit region. -->
@@ -24,6 +48,23 @@ const WHEEL = `
       <g class="ck-sa-ico" fill="none" stroke-width="1.05" stroke-linecap="round">
         <circle cx="-62.6" cy="18.6" r="3.4"/><path d="M-66 18.6h6.8M-62.6 18.6v3.3"/>
       </g>
+    </g>
+  </g>
+  <!-- Fixed hit regions are above the image only at the exposed ends. -->
+  <g class="ck-stalk-key ck-bc-key" data-stalk="bc" role="button" tabindex="0" aria-label="BC 버튼 (누르고 있기)" aria-pressed="false">
+    <title>BC — 짧게 누르기 또는 길게 누르기</title>
+    <rect class="ck-stalk-hit" x="-149" y="-54" width="23" height="40" rx="5"/>
+    <rect class="ck-bc-face" transform="translate(0 -10.2) scale(1 .70)" x="-143.1" y="-48.9" width="14.2" height="29.8" rx="4.1" fill="url(#stalkTip)" stroke="#656b72" stroke-width=".65"/>
+    <text class="ck-bc-print" x="-136" y="-31.3" font-family="system-ui,sans-serif" font-size="8" font-weight="700" text-anchor="middle" fill="#f3f5f6">BC</text>
+  </g>
+  <g class="ck-stalk-key ck-turn-stalk" data-stalk="turn" role="slider" tabindex="0" aria-label="방향지시등 레버" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-valuetext="꺼짐">
+    <title>방향지시등 레버: 위로 밀기/클릭 — 오른쪽, 아래로 밀기/클릭 — 왼쪽, 같은 방향 재조작 — 끄기</title>
+    <rect class="ck-stalk-hit" x="-127" y="-52" width="23" height="36" rx="4"/>
+    <g class="ck-stalk-ind" data-mark="right" aria-hidden="true">
+      <path class="ck-stalk-arrow" transform="translate(0 -10.2) scale(1 .70)" d="M-123 -42h13m-4 -3.3 4 3.3-4 3.3" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g class="ck-stalk-ind" data-mark="left" aria-hidden="true">
+      <path class="ck-stalk-arrow" transform="translate(0 -10.2) scale(1 .70)" d="M-110 -26h-13m4 -3.3-4 3.3 4 3.3" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
   </g>
 </svg>`;
@@ -129,13 +170,14 @@ const CONSOLE = `
   </svg>
 </svg>`;
 
-export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
+export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
   const box = $('#cockpit');
   const card = (cls, title, svg, foot) => el('div', { className: 'ck-card ' + cls }, el('div', { className: 'ck-title', textContent: title }), el('div', { className: 'ck-draw', innerHTML: svg }), foot);
   const wheelOut = el('span', { className: 'ck-val' }), pedalOut = el('span', { className: 'ck-val' }), ctlOut = el('span', { className: 'ck-val' }), gearOut = el('span', { className: 'ck-val ck-gearout' });
-  const indL = el('button', { className: 'ck-ind l', textContent: '◀', title: '왼쪽 방향지시등' }), indR = el('button', { className: 'ck-ind r', textContent: '▶', title: '오른쪽 방향지시등' });
   const wheelCard = card('ck-wheel', '핸들', WHEEL, el('div', { className: 'ck-foot' }, wheelOut));
-  wheelCard.querySelector('.ck-draw').append(indL, indR);
+  const turnStalk = wheelCard.querySelector('[data-stalk="turn"]');
+  const indL = turnStalk.querySelector('[data-mark="left"]'), indR = turnStalk.querySelector('[data-mark="right"]');
+  bindBc(wheelCard.querySelector('[data-stalk="bc"]'));
   const pedalCard = card('ck-pedals', '페달', PEDALS, el('div', { className: 'ck-foot' }, pedalOut));
   const ctlCard = card('ck-ctl', '센터 콘솔 · 기어 · iDrive 컨트롤러', CONSOLE, el('div', { className: 'ck-foot' }, gearOut, el('span', { className: 'ck-sep', textContent: '|' }), ctlOut));
   box.replaceChildren(wheelCard, pedalCard, ctlCard);
@@ -167,6 +209,8 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
     if (((x.adas && x.adas.stw) || 'off') !== 'off') wheelOut.textContent += ' · 반자율 켬';
     const ind = x.indicator || 'off';
     indL.classList.toggle('on', ind === 'left' || ind === 'both'); indR.classList.toggle('on', ind === 'right' || ind === 'both');
+    turnStalk.setAttribute('aria-valuenow', ind === 'left' ? '-1' : ind === 'right' ? '1' : '0');
+    turnStalk.setAttribute('aria-valuetext', ({left:'왼쪽', right:'오른쪽', both:'비상등', off:'꺼짐'})[ind] || '꺼짐');
     // (1.31.0) on the car's beat (lit 335 ms of 638), in step with the lamp: the blink's place from when the stalk went
     const beat = '-' + (((Date.now() - (car.indAt || 0)) % 638 + 638) % 638) + 'ms';
     indL.style.animationDelay = beat; indR.style.animationDelay = beat;
@@ -238,7 +282,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
     let last = 0;
     const set = (deg) => { K.hand.steer = clamp(Math.round(deg), -450, 450); veh(); const t = performance.now(); if (t - last > 40) { last = t; manualSet({ steer: K.hand.steer }); } };
     drag(svg, (e) => {
-      if (e.target.closest && e.target.closest('.ck-cruise-key')) return null;
+      if (e.target.closest && e.target.closest('.ck-cruise-key, .ck-stalk-key')) return null;
       const a0 = Math.atan2(local(svg, e).y, local(svg, e).x), s0 = Number(car.v.steer) || 0;
       let prev = a0, acc = 0;
       return {
@@ -246,7 +290,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
         end: () => { if (K.hand.steer !== null) manualSet({ steer: K.hand.steer }); K.hand.steer = null; },
       };
     });
-    svg.addEventListener('dblclick', (e) => { if (e.target.closest && e.target.closest('.ck-cruise-key')) return; manualSet({ steer: 0 }); veh(); });
+    svg.addEventListener('dblclick', (e) => { if (e.target.closest && e.target.closest('.ck-cruise-key, .ck-stalk-key')) return; manualSet({ steer: 0 }); veh(); });
     // All controls are the photo's live left-spoke hit regions; they move with the wheel.
     const put = (k, v) => send({ t: 'extra', k, v });
     const cruise = (val, steer) => {
@@ -291,8 +335,42 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car }) {
         e.preventDefault(); e.stopPropagation(); if (!e.repeat) keyAction(key, e.shiftKey);
       });
     });
-    indL.onclick = () => send({ t: 'extra', k: 'indicator', v: (car.extra || {}).indicator === 'left' ? 'off' : 'left' });
-    indR.onclick = () => send({ t: 'extra', k: 'indicator', v: (car.extra || {}).indicator === 'right' ? 'off' : 'right' });
+    // (1.35.0) One physical stalk, two directions. The arrow prints are status marks, not controls.
+    const indicate = dir => put('indicator', (car.extra || {}).indicator === dir ? 'off' : dir);
+    let turnGesture = null;
+    const clearTurn = () => { turnGesture = null; turnStalk.classList.remove('drag-up', 'drag-down'); };
+    turnStalk.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || turnGesture) return;
+      e.preventDefault(); e.stopPropagation();
+      turnGesture = { id: e.pointerId, y: local(svg, e).y };
+      try { turnStalk.setPointerCapture(e.pointerId); } catch (_) { /* pointer unavailable */ }
+    });
+    turnStalk.addEventListener('pointermove', e => {
+      if (!turnGesture || turnGesture.id !== e.pointerId) return;
+      const dy = local(svg, e).y - turnGesture.y;
+      turnStalk.classList.toggle('drag-up', dy < -4);
+      turnStalk.classList.toggle('drag-down', dy > 4);
+    });
+    turnStalk.addEventListener('pointerup', e => {
+      if (!turnGesture || turnGesture.id !== e.pointerId) return;
+      e.stopPropagation();
+      const y = local(svg, e).y, dy = y - turnGesture.y;
+      clearTurn();
+      if (Math.abs(dy) >= 4) indicate(dy < 0 ? 'right' : 'left');
+      else if (Math.abs(y + 34) < 2) put('indicator', 'off');
+      else indicate(y < -34 ? 'right' : 'left');
+    });
+    ['pointercancel', 'lostpointercapture'].forEach(type => turnStalk.addEventListener(type, e => {
+      if (turnGesture?.id === e.pointerId) clearTurn();
+    }));
+    turnStalk.addEventListener('keydown', e => {
+      if (!['ArrowUp', 'ArrowDown', 'Home', 'Escape'].includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.repeat) return;
+      if (e.key === 'ArrowUp') indicate('right');
+      else if (e.key === 'ArrowDown') indicate('left');
+      else put('indicator', 'off');
+    });
   }
   // the pedals: pressed while held (down: further); let go, they come back
   {
