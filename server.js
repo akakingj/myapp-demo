@@ -23,8 +23,8 @@
  * So a change to an app shows here as it is, with nothing to change in the demo; a save while the demo runs rebuilds
  * and restarts that app.
  *
- * Apps that start with the car (app.json "autostart" / "startType": "autostart": Car profile, the AK Cluster apps,
- * Warm-Up, Ambient config) run all the time in the background, as in the car, so the cluster is drawn whichever app
+ * Apps that start with the car (app.json "autostart" / "startType" or "mguAppStartType": "autostart": Car profile, the AK
+ * Cluster apps, AK Blind Spot, Warm-Up, Ambient config) run all the time in the background, as in the car, so the cluster is drawn whichever app
  * is on the centre display. One app at a time is on the centre display (the renderer's socket); tapping an autostart
  * app's icon brings that very app to the front (it restarts once).
  *
@@ -39,7 +39,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.37.1';
+const DEMO_VERSION = '1.37.2';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -138,7 +138,7 @@ function scanApps() {
             if (reg[id]) return;
             let j;
             try { j = JSON.parse(fs.readFileSync(path.join(root, 'apps', id, 'app.json'), 'utf8')); } catch (e) { return; }
-            reg[id] = { id, root, repo, title: j.title || id, version: j.version || '', auto: !!(j.autostart || j.startType === 'autostart'),
+            reg[id] = { id, root, repo, title: j.title || id, version: j.version || '', auto: !!(j.autostart || j.startType === 'autostart' || j.mguAppStartType === 'autostart'),
                 hasDemo: (j.settings || []).some((s) => s.key === 'demo'), hasShow: (j.settings || []).some((s) => s.key === 'show') };
         });
     });
@@ -244,7 +244,6 @@ function surveyFor(id, dir) {
 function forkApp(id, dir, fg, closed) {
     const a = REG[id], data = dataDir(id);
     seedSettings(id, data);
-    if (WHOLE[id]) wholeOn[id] = WHOLE[id].on(savedOf(id));
     surveyFor(id, dir);
     const env = Object.assign({}, process.env, { DEMO_SHM: SHM, DEMO_APP: id, MGU_EMU_CLOSED: closed ? '1' : '' });
     delete env.MGU_RENDERD_FILE;
@@ -1005,7 +1004,7 @@ function start(id) {
                 toPages({ t: 'spec', spec: m.spec, values: m.values });
                 setStatus('running', '', id);
                 vehSendTo(ch);
-            } else if (m.t === 'settings') { App.values = m.values; toPages(m); wholeChanged(id, m.values); }
+            } else if (m.t === 'settings') { App.values = m.values; toPages(m); }
             else if (m.t === 'screens') {
                 // closed: the app's last screen went (BACK, HOME) - the HMI's app list shows until it is opened again
                 App.stack = m.stack;
@@ -1058,7 +1057,6 @@ function bgStart(id) {
             else if (m.t === 'cluster') onCluster(id, ch, m);
             else if (m.t === 'log' && m.l === 'error') appLog('error', '[' + id + '] ' + m.s);
             else if (m.t === 'spec') vehSendTo(ch);
-            else if (m.t === 'settings') wholeChanged(id, m.values);
         });
         ch.on('exit', (code, sig) => {
             if (Owner.get(id) === ch) { Owner.delete(id); clusterGone(id); }
@@ -1136,36 +1134,8 @@ function kindChanged(why) {
     d.rpm = K.idle; d.boostActual = K.boostIdle; d.hpfp = K.hpfp[0]; d.timing = K.timing[0];
     vehSend(); toPages(vehMsg());
 }
-/** (1.37.0) the apps that draw the whole cluster, in three sides: AK Cluster New, AK Cluster Store, and AK Cluster with AK
- *  Cluster Plus. Nothing on the car keeps two sides from lying over each other; here the side switched on last switches
- *  the others off (on: that app's own settings say it draws; off: the settings that stop it). */
-const WHOLE = {
-    akakingj_cluster_themes: { side: 1, off: { hudLayout: 'off', byMode: false },
-        on: (v) => (v.byMode === true ? ['inComfort', 'inSport', 'inEco'].some((k) => v[k] !== 'off') : !!v.hudLayout && v.hudLayout !== 'off') },
-    akakingj_cluster_layouts: { side: 2, off: { show: 'off' }, on: (v) => v.show === 'on' },
-    [STORE_APP]: { side: 3, off: { show: 'off' }, on: (v) => v.show === 'on' },
-    [STYLES_APP]: { side: 2, off: { enabled: 'off' }, on: (v) => v.enabled === 'on' || v.enabled === true },
-};
-const savedOf = (id) => { try { return JSON.parse(fs.readFileSync(path.join(dataDir(id), 'settings.json'), 'utf8')) || {}; } catch (e) { return {}; } };
-const wholeOn = {};            // (read as each app starts: forkApp)
-function wholeChanged(id, values) {
-    const W = WHOLE[id];
-    if (!W || !REG[id]) return;
-    const was = wholeOn[id];
-    wholeOn[id] = W.on(values || {});
-    if (was || !wholeOn[id]) return;
-    Object.keys(WHOLE).filter((o) => REG[o] && WHOLE[o].side !== W.side && WHOLE[o].on(savedOf(o))).forEach((o) => {
-        wholeOn[o] = false;
-        Object.entries(WHOLE[o].off).forEach(([k, v]) => putIn(o, k, v));
-        appLog('info', 'demo: ' + REG[id].title + ' is on the cluster: ' + REG[o].title + ' switched off');
-    });
-}
 /** a setting of a running app (the front or the background copy), or its settings file (read when it starts) */
 function setIn(id, k, v) {
-    if (WHOLE[id]) wholeChanged(id, Object.assign(savedOf(id), { [k]: v }));
-    putIn(id, k, v);
-}
-function putIn(id, k, v) {
     const ch = App.childId === id && App.child ? App.child : (Bg.get(id) || {}).child;
     if (ch && ch.connected) { try { ch.send({ t: 'set', k, v }); return; } catch (e) { /* gone: the file */ } }
     const f = path.join(dataDir(id), 'settings.json');

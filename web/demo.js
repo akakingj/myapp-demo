@@ -452,6 +452,8 @@ function mapPicture() {
   });
   $('#mapTvNote').textContent = Car.side ? 'AK Blind Spot: ' + (Car.side.camera === 'left' ? '왼쪽' : '오른쪽') + ' 측면 카메라가 지도 자리에 나옵니다 (데모 그림)'
     : Car.tv ? '계기판 앱이 턴뷰 카메라를 켰습니다 (AK Cluster Plus · AK Cluster의 턴뷰 가운데): 지도 자리에 카메라가 나옵니다' : '';
+  // (1.37.2) the same by the indicator's buttons: a theme without the map in its centre covers the camera, as on the car
+  $('#sideNote').textContent = Car.side ? 'AK Blind Spot: ' + (Car.side.camera === 'left' ? '왼쪽' : '오른쪽') + ' 측면 카메라 켜짐 · 계기판 가운데가 지도일 때 보입니다 (순정, 또는 AK Cluster의 가운데 표시를 Waze로)' : '';
   $('#mapPickRow').style.display = mapSrc === 'chairplay' ? '' : 'none';
   $('#mapPick').textContent = mapStream ? 'ChairPlay 창 다시 고르기' : 'ChairPlay 창 고르기';
   $('#mapPickNote').textContent = mapNote;
