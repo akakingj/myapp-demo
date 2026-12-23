@@ -22,11 +22,16 @@ const WHEEL = `
     </radialGradient>
   </defs>
   <!-- (1.35.0) Stalks live on the steering column, behind the rotating rim. They are deliberately not children of ck-rot. -->
+  <!-- (1.37.1) the left lever turns about its column end: up while the right indicator is on, down while the left one is -->
+  <g class="ck-lever-l">
   <g class="ck-column-stalks" transform="translate(0 -10.2) scale(1 .70)" stroke-linejoin="round" aria-hidden="true">
     <path d="M-58 -20Q-78 -18 -97 -25L-116 -32 -115 -47 -89 -38Q-72 -32 -58 -33Z" fill="url(#stalkShaft)" stroke="#101216" stroke-width="1"/>
     <path d="M-138 -50Q-142 -50 -143 -45L-143 -23Q-143 -19 -139 -18L-107 -18Q-103 -19 -103 -23L-104 -43Q-105 -48 -110 -49Z" fill="url(#stalkGrip)" stroke="#090b0e" stroke-width="1.2"/>
     <path d="M-135 -49L-111 -48Q-106 -48 -106 -44" fill="none" stroke="#8b9299" stroke-opacity=".65" stroke-width=".65"/>
     <path d="M-128 -49V-19M-130 -49V-19" stroke="#090b0d" stroke-width=".8"/>
+  </g>
+  </g>
+  <g class="ck-column-stalks" transform="translate(0 -10.2) scale(1 .70)" stroke-linejoin="round" aria-hidden="true">
     <path d="M58 -33Q73 -32 89 -38L115 -47 116 -32 97 -25Q78 -18 58 -20Z" fill="url(#stalkShaft)" stroke="#101216" stroke-width="1"/>
     <path d="M108 -49L138 -50Q143 -50 143 -45V-23Q143 -19 139 -18H109Q104 -19 104 -23V-43Q104 -48 108 -49Z" fill="url(#stalkGrip)" stroke="#090b0e" stroke-width="1.2"/>
     <path d="M110 -48L138 -49" stroke="#8b9299" stroke-opacity=".64" stroke-width=".65"/>
@@ -51,21 +56,30 @@ const WHEEL = `
     </g>
   </g>
   <!-- Fixed hit regions are above the image only at the exposed ends. -->
+  <g class="ck-lever-l">
+  <g class="ck-stalk-key ck-turn-stalk" data-stalk="turn" role="slider" tabindex="0" aria-label="방향지시등 레버" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-valuetext="꺼짐">
+    <title>방향지시등 레버: 위로 밀기 — 오른쪽, 아래로 밀기 — 왼쪽, 클릭 — 끄기</title>
+    <rect class="ck-stalk-hit" x="-126" y="-47" width="22" height="26" rx="4"/>
+  </g>
   <g class="ck-stalk-key ck-bc-key" data-stalk="bc" role="button" tabindex="0" aria-label="BC 버튼 (누르고 있기)" aria-pressed="false">
     <title>BC — 짧게 누르기 또는 길게 누르기</title>
-    <rect class="ck-stalk-hit" x="-149" y="-54" width="23" height="40" rx="5"/>
+    <rect class="ck-stalk-hit" x="-146" y="-45.5" width="19.5" height="23" rx="4"/>
     <rect class="ck-bc-face" transform="translate(0 -10.2) scale(1 .70)" x="-143.1" y="-48.9" width="14.2" height="29.8" rx="4.1" fill="url(#stalkTip)" stroke="#656b72" stroke-width=".65"/>
     <text class="ck-bc-print" x="-136" y="-31.3" font-family="system-ui,sans-serif" font-size="8" font-weight="700" text-anchor="middle" fill="#f3f5f6">BC</text>
   </g>
-  <g class="ck-stalk-key ck-turn-stalk" data-stalk="turn" role="slider" tabindex="0" aria-label="방향지시등 레버" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-valuetext="꺼짐">
-    <title>방향지시등 레버: 위로 밀기/클릭 — 오른쪽, 아래로 밀기/클릭 — 왼쪽, 같은 방향 재조작 — 끄기</title>
-    <rect class="ck-stalk-hit" x="-127" y="-52" width="23" height="36" rx="4"/>
-    <g class="ck-stalk-ind" data-mark="right" aria-hidden="true">
-      <path class="ck-stalk-arrow" transform="translate(0 -10.2) scale(1 .70)" d="M-123 -42h13m-4 -3.3 4 3.3-4 3.3" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
-    <g class="ck-stalk-ind" data-mark="left" aria-hidden="true">
-      <path class="ck-stalk-arrow" transform="translate(0 -10.2) scale(1 .70)" d="M-110 -26h-13m4 -3.3-4 3.3 4 3.3" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>
+  <!-- (1.37.1) the indicator's two buttons, over and under BC: up = right, down = left; the lit one again = off -->
+  <g class="ck-stalk-key ck-turn-btn" data-turn="right" role="button" tabindex="0" aria-label="오른쪽 방향지시등" aria-pressed="false">
+    <title>오른쪽 방향지시등 (다시 누르면 끄기)</title>
+    <rect class="ck-turn-face" x="-145" y="-59.5" width="18" height="13" rx="3.4" fill="url(#stalkTip)"/>
+    <path class="ck-turn-arrow" d="M-140.8 -53h9.2m-3.6 -3.6 3.6 3.6-3.6 3.6"/>
+    <rect class="ck-stalk-hit" x="-147" y="-61.5" width="22" height="16" rx="4"/>
+  </g>
+  <g class="ck-stalk-key ck-turn-btn" data-turn="left" role="button" tabindex="0" aria-label="왼쪽 방향지시등" aria-pressed="false">
+    <title>왼쪽 방향지시등 (다시 누르면 끄기)</title>
+    <rect class="ck-turn-face" x="-145" y="-21.5" width="18" height="13" rx="3.4" fill="url(#stalkTip)"/>
+    <path class="ck-turn-arrow" d="M-131.2 -15h-9.2m3.6 -3.6-3.6 3.6 3.6 3.6"/>
+    <rect class="ck-stalk-hit" x="-147" y="-22.5" width="22" height="16" rx="4"/>
+  </g>
   </g>
 </svg>`;
 
@@ -176,7 +190,9 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
   const wheelOut = el('span', { className: 'ck-val' }), pedalOut = el('span', { className: 'ck-val' }), ctlOut = el('span', { className: 'ck-val' }), gearOut = el('span', { className: 'ck-val ck-gearout' });
   const wheelCard = card('ck-wheel', '핸들', WHEEL, el('div', { className: 'ck-foot' }, wheelOut));
   const turnStalk = wheelCard.querySelector('[data-stalk="turn"]');
-  const indL = turnStalk.querySelector('[data-mark="left"]'), indR = turnStalk.querySelector('[data-mark="right"]');
+  const indL = wheelCard.querySelector('[data-turn="left"]'), indR = wheelCard.querySelector('[data-turn="right"]');
+  const levers = wheelCard.querySelectorAll('.ck-lever-l');
+  const leverAt = (up, down) => levers.forEach((g) => { g.classList.toggle('up', up); g.classList.toggle('down', down); });
   bindBc(wheelCard.querySelector('[data-stalk="bc"]'));
   const pedalCard = card('ck-pedals', '페달', PEDALS, el('div', { className: 'ck-foot' }, pedalOut));
   const ctlCard = card('ck-ctl', '센터 콘솔 · 기어 · iDrive 컨트롤러', CONSOLE, el('div', { className: 'ck-foot' }, gearOut, el('span', { className: 'ck-sep', textContent: '|' }), ctlOut));
@@ -209,6 +225,8 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
     if (((x.adas && x.adas.stw) || 'off') !== 'off') wheelOut.textContent += ' · 반자율 켬';
     const ind = x.indicator || 'off';
     indL.classList.toggle('on', ind === 'left' || ind === 'both'); indR.classList.toggle('on', ind === 'right' || ind === 'both');
+    if (!turnStalk.classList.contains('held')) leverAt(ind === 'right', ind === 'left');
+    indL.setAttribute('aria-pressed', String(ind === 'left')); indR.setAttribute('aria-pressed', String(ind === 'right'));
     turnStalk.setAttribute('aria-valuenow', ind === 'left' ? '-1' : ind === 'right' ? '1' : '0');
     turnStalk.setAttribute('aria-valuetext', ({left:'왼쪽', right:'오른쪽', both:'비상등', off:'꺼짐'})[ind] || '꺼짐');
     // (1.31.0) on the car's beat (lit 335 ms of 638), in step with the lamp: the blink's place from when the stalk went
@@ -335,10 +353,21 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
         e.preventDefault(); e.stopPropagation(); if (!e.repeat) keyAction(key, e.shiftKey);
       });
     });
-    // (1.35.0) One physical stalk, two directions. The arrow prints are status marks, not controls.
+    // (1.37.1) the two buttons over and under BC, and the lever itself: pushed up (right) or down (left), clicked: off
     const indicate = dir => put('indicator', (car.extra || {}).indicator === dir ? 'off' : dir);
+    [indR, indL].forEach(b => {
+      b.addEventListener('pointerdown', e => e.stopPropagation());
+      b.addEventListener('click', e => { e.stopPropagation(); indicate(b.dataset.turn); });
+      b.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault(); e.stopPropagation(); if (!e.repeat) indicate(b.dataset.turn);
+      });
+    });
     let turnGesture = null;
-    const clearTurn = () => { turnGesture = null; turnStalk.classList.remove('drag-up', 'drag-down'); };
+    const clearTurn = () => {
+      turnGesture = null; turnStalk.classList.remove('held');
+      const ind = (car.extra || {}).indicator; leverAt(ind === 'right', ind === 'left');
+    };
     turnStalk.addEventListener('pointerdown', e => {
       if (e.button !== 0 || turnGesture) return;
       e.preventDefault(); e.stopPropagation();
@@ -348,17 +377,16 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
     turnStalk.addEventListener('pointermove', e => {
       if (!turnGesture || turnGesture.id !== e.pointerId) return;
       const dy = local(svg, e).y - turnGesture.y;
-      turnStalk.classList.toggle('drag-up', dy < -4);
-      turnStalk.classList.toggle('drag-down', dy > 4);
+      if (Math.abs(dy) >= 4) turnStalk.classList.add('held');
+      if (turnStalk.classList.contains('held')) leverAt(dy <= -4, dy >= 4);
     });
     turnStalk.addEventListener('pointerup', e => {
       if (!turnGesture || turnGesture.id !== e.pointerId) return;
       e.stopPropagation();
-      const y = local(svg, e).y, dy = y - turnGesture.y;
+      const dy = local(svg, e).y - turnGesture.y;
       clearTurn();
       if (Math.abs(dy) >= 4) indicate(dy < 0 ? 'right' : 'left');
-      else if (Math.abs(y + 34) < 2) put('indicator', 'off');
-      else indicate(y < -34 ? 'right' : 'left');
+      else put('indicator', 'off');
     });
     ['pointercancel', 'lostpointercapture'].forEach(type => turnStalk.addEventListener(type, e => {
       if (turnGesture?.id === e.pointerId) clearTurn();

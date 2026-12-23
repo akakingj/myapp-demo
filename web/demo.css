@@ -521,11 +521,16 @@ body.real .ck-wheel .ck-rot, body.real .ck-wheel .ck-stalk-key { pointer-events:
 .ck-stalk-key { cursor:pointer; touch-action:none; outline:none; }
 .ck-stalk-hit { fill:transparent; stroke:transparent; pointer-events:all; }
 .ck-stalk-key:hover .ck-stalk-hit, .ck-stalk-key:focus-visible .ck-stalk-hit { fill:#ffffff0e; stroke:#c7e3fc88; stroke-width:.65; }
-.ck-bc-face, .ck-bc-print, .ck-stalk-arrow { pointer-events:none; }
+.ck-bc-face, .ck-bc-print, .ck-turn-face, .ck-turn-arrow { pointer-events:none; }
 .ck-bc-key.on .ck-bc-face { fill:#476676; stroke:#bbddf1; }
 .ck-bc-key.on .ck-bc-print { fill:#fff; }
-.ck-stalk-ind { color:#d5d9df; pointer-events:none; }
 .ck-turn-stalk { cursor:ns-resize; }
-.ck-turn-stalk.drag-up [data-mark="right"], .ck-turn-stalk.drag-down [data-mark="left"] { color:#fff; filter:drop-shadow(0 0 2px #c7e3fc); }
-.ck-stalk-ind.on { color:#ffb552; animation:stalk-blink .638s linear infinite; }
-@keyframes stalk-blink { 0%,52.4% {color:#ffb552;} 52.5%,100% {color:#b0b5bb;} }
+/* (1.37.1) the lever goes up for the right indicator, down for the left one, about its end at the column */
+.ck-lever-l { transform:translate(-58px,-28px) rotate(0deg) translate(58px,28px); transition:transform .16s ease-out; }
+.ck-lever-l.up { transform:translate(-58px,-28px) rotate(7deg) translate(58px,28px); }
+.ck-lever-l.down { transform:translate(-58px,-28px) rotate(-7deg) translate(58px,28px); }
+.ck-turn-face { stroke:#656b72; stroke-width:.65; }
+.ck-turn-arrow { fill:none; stroke:#d5d9df; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.ck-turn-btn.on .ck-turn-face { stroke:#ffb552; }
+.ck-turn-btn.on .ck-turn-arrow { animation:stalk-blink .638s linear infinite; animation-delay:inherit; }
+@keyframes stalk-blink { 0%,52.4% {stroke:#ffb552;} 52.5%,100% {stroke:#7d838a;} }
