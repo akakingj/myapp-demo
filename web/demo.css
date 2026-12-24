@@ -437,7 +437,7 @@ body.real #cHud:has(#hudBox.low) { top:calc(var(--k)*(104px + var(--hudY, 0px)))
 body.real #cHud.dragging { outline:1px dashed #7fb4ff88; outline-offset:2px; }
 body.real #cHud #hudBox > canvas { filter:drop-shadow(0 0 calc(var(--k)*1px) #a3d2ed55); }
 body.real #cCluster { left:calc(var(--k)*225px); top:calc(var(--k)*351px); }
-body.real #cStage { left:calc(var(--k)*876px); top:calc(var(--k)*313px); }
+body.real #cStage { left:calc(var(--k)*863.3px); top:calc(var(--k)*294.4px); }   /* in the drawn housing (index.html) */
 body.real #kombi { background:transparent; padding:0; border-radius:calc(var(--k)*18px); box-shadow:none; }
 body.real .chamber { background:#040506; }
 body.real #cluster { box-shadow:none; border-radius:calc(var(--k)*15px); }
@@ -647,3 +647,5 @@ body.narrow #panel { width:100%; }
 #hideList img { width:20px; height:20px; object-fit:contain; flex:none; }
 #hideList label:has(input:not(:checked)) :is(img, span) { opacity:.45; }
 .pk-none { grid-column:1 / -1; align-self:center; text-align:center; color:#9aa3ad; font-size:calc(var(--u) * 26); }
+/* (1.38.2) a tile's name: the line tall enough for its letters' tops and tails (it cuts what overflows) */
+.pk-tile span { line-height:1.5; margin-block:-.15em; }

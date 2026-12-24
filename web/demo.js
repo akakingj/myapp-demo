@@ -1423,7 +1423,7 @@ function layout() {
     const k = Math.max(0.2, Math.min(aw / 1600, ah / 1000));
     g.style.gridTemplateColumns = ''; g.style.gridTemplateRows = ''; g.style.gridTemplateAreas = '';
     g.style.width = Math.floor(1600 * k) + 'px'; g.style.height = Math.floor(1000 * k) + 'px'; g.style.setProperty('--k', k);
-    $('#cluster').style.width = Math.round(468 * k) + 'px'; stage.style.width = Math.round(500 * k) + 'px';
+    $('#cluster').style.width = Math.round(468 * k) + 'px'; stage.style.width = Math.round(526 * k) + 'px';
     document.querySelectorAll('.chamber').forEach((e) => { e.style.width = Math.round(468 * k * CHAMBER) + 'px'; });
     $('#hudBox').style.width = Math.round(500 * k) + 'px'; $('#cockpit').style.height = '';
     return;
