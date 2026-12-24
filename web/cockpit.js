@@ -57,28 +57,23 @@ const WHEEL = `
   </g>
   <!-- Fixed hit regions are above the image only at the exposed ends. -->
   <g class="ck-lever-l">
-  <g class="ck-stalk-key ck-turn-stalk" data-stalk="turn" role="slider" tabindex="0" aria-label="방향지시등 레버" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-valuetext="꺼짐">
-    <title>방향지시등 레버: 위로 밀기 — 오른쪽, 아래로 밀기 — 왼쪽, 클릭 — 끄기</title>
+  <g class="ck-stalk-key ck-turn-stalk" data-stalk="turn" role="slider" tabindex="0" aria-label="방향지시등 레버" aria-orientation="vertical" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0" aria-valuetext="꺼짐">
+    <title>방향지시등 레버: 위로 밀기/상단 클릭 — 오른쪽, 아래로 밀기/하단 클릭 — 왼쪽, 중앙 클릭 — 끄기</title>
     <rect class="ck-stalk-hit" x="-126" y="-47" width="22" height="26" rx="4"/>
+    <g class="ck-turn-btn" data-turn="right" aria-hidden="true" pointer-events="none">
+      <rect class="ck-turn-face" x="-126" y="-45" width="13" height="10" rx="2" fill="url(#stalkTip)"/>
+      <path class="ck-turn-arrow" d="M-124 -40h9m-3 -3 3 3-3 3"/>
+    </g>
+    <g class="ck-turn-btn" data-turn="left" aria-hidden="true" pointer-events="none">
+      <rect class="ck-turn-face" x="-126" y="-33" width="13" height="10" rx="2" fill="url(#stalkTip)"/>
+      <path class="ck-turn-arrow" d="M-115 -28h-9m3 -3-3 3 3 3"/>
+    </g>
   </g>
   <g class="ck-stalk-key ck-bc-key" data-stalk="bc" role="button" tabindex="0" aria-label="BC 버튼 (누르고 있기)" aria-pressed="false">
     <title>BC — 짧게 누르기 또는 길게 누르기</title>
     <rect class="ck-stalk-hit" x="-146" y="-45.5" width="19.5" height="23" rx="4"/>
     <rect class="ck-bc-face" transform="translate(0 -10.2) scale(1 .70)" x="-143.1" y="-48.9" width="14.2" height="29.8" rx="4.1" fill="url(#stalkTip)" stroke="#656b72" stroke-width=".65"/>
     <text class="ck-bc-print" x="-136" y="-31.3" font-family="system-ui,sans-serif" font-size="8" font-weight="700" text-anchor="middle" fill="#f3f5f6">BC</text>
-  </g>
-  <!-- (1.37.1) the indicator's two buttons, over and under BC: up = right, down = left; the lit one again = off -->
-  <g class="ck-stalk-key ck-turn-btn" data-turn="right" role="button" tabindex="0" aria-label="오른쪽 방향지시등" aria-pressed="false">
-    <title>오른쪽 방향지시등 (다시 누르면 끄기)</title>
-    <rect class="ck-turn-face" x="-145" y="-59.5" width="18" height="13" rx="3.4" fill="url(#stalkTip)"/>
-    <path class="ck-turn-arrow" d="M-140.8 -53h9.2m-3.6 -3.6 3.6 3.6-3.6 3.6"/>
-    <rect class="ck-stalk-hit" x="-147" y="-61.5" width="22" height="16" rx="4"/>
-  </g>
-  <g class="ck-stalk-key ck-turn-btn" data-turn="left" role="button" tabindex="0" aria-label="왼쪽 방향지시등" aria-pressed="false">
-    <title>왼쪽 방향지시등 (다시 누르면 끄기)</title>
-    <rect class="ck-turn-face" x="-145" y="-21.5" width="18" height="13" rx="3.4" fill="url(#stalkTip)"/>
-    <path class="ck-turn-arrow" d="M-131.2 -15h-9.2m3.6 -3.6-3.6 3.6 3.6 3.6"/>
-    <rect class="ck-stalk-hit" x="-147" y="-22.5" width="22" height="16" rx="4"/>
   </g>
   </g>
 </svg>`;
@@ -195,7 +190,8 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
   const leverAt = (up, down) => levers.forEach((g) => { g.classList.toggle('up', up); g.classList.toggle('down', down); });
   bindBc(wheelCard.querySelector('[data-stalk="bc"]'));
   const pedalCard = card('ck-pedals', '페달', PEDALS, el('div', { className: 'ck-foot' }, pedalOut));
-  const ctlCard = card('ck-ctl', '센터 콘솔 · 기어 · iDrive 컨트롤러', CONSOLE, el('div', { className: 'ck-foot' }, gearOut, el('span', { className: 'ck-sep', textContent: '|' }), ctlOut));
+  const ctlCard = card('ck-ctl', '센터 콘솔', CONSOLE, el('div', { className: 'ck-foot' }, gearOut, el('span', { className: 'ck-sep', textContent: '|' }), ctlOut));
+  ctlCard.querySelector('.ck-title').title = '센터 콘솔 · 기어 · iDrive 컨트롤러';
   box.replaceChildren(wheelCard, pedalCard, ctlCard);
 
   const wheelSA = wheelCard.querySelector('.ck-sa');
@@ -226,7 +222,6 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
     const ind = x.indicator || 'off';
     indL.classList.toggle('on', ind === 'left' || ind === 'both'); indR.classList.toggle('on', ind === 'right' || ind === 'both');
     if (!turnStalk.classList.contains('held')) leverAt(ind === 'right', ind === 'left');
-    indL.setAttribute('aria-pressed', String(ind === 'left')); indR.setAttribute('aria-pressed', String(ind === 'right'));
     turnStalk.setAttribute('aria-valuenow', ind === 'left' ? '-1' : ind === 'right' ? '1' : '0');
     turnStalk.setAttribute('aria-valuetext', ({left:'왼쪽', right:'오른쪽', both:'비상등', off:'꺼짐'})[ind] || '꺼짐');
     // (1.31.0) on the car's beat (lit 335 ms of 638), in step with the lamp: the blink's place from when the stalk went
@@ -353,16 +348,8 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
         e.preventDefault(); e.stopPropagation(); if (!e.repeat) keyAction(key, e.shiftKey);
       });
     });
-    // (1.37.1) the two buttons over and under BC, and the lever itself: pushed up (right) or down (left), clicked: off
+    // (1.38.0) one physical column lever: its upper part right, its lower part left, its middle off. The two printed arrow marks are not independent buttons.
     const indicate = dir => put('indicator', (car.extra || {}).indicator === dir ? 'off' : dir);
-    [indR, indL].forEach(b => {
-      b.addEventListener('pointerdown', e => e.stopPropagation());
-      b.addEventListener('click', e => { e.stopPropagation(); indicate(b.dataset.turn); });
-      b.addEventListener('keydown', e => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault(); e.stopPropagation(); if (!e.repeat) indicate(b.dataset.turn);
-      });
-    });
     let turnGesture = null;
     const clearTurn = () => {
       turnGesture = null; turnStalk.classList.remove('held');
@@ -371,7 +358,10 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
     turnStalk.addEventListener('pointerdown', e => {
       if (e.button !== 0 || turnGesture) return;
       e.preventDefault(); e.stopPropagation();
-      turnGesture = { id: e.pointerId, y: local(svg, e).y };
+      const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+      const at = p.matrixTransform(turnStalk.getScreenCTM().inverse());
+      const tap = at.y < -36 ? 'right' : at.y > -32 ? 'left' : 'off';
+      turnGesture = { id: e.pointerId, y: local(svg, e).y, tap };
       try { turnStalk.setPointerCapture(e.pointerId); } catch (_) { /* pointer unavailable */ }
     });
     turnStalk.addEventListener('pointermove', e => {
@@ -384,9 +374,11 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
       if (!turnGesture || turnGesture.id !== e.pointerId) return;
       e.stopPropagation();
       const dy = local(svg, e).y - turnGesture.y;
+      const tap = turnGesture.tap;
       clearTurn();
       if (Math.abs(dy) >= 4) indicate(dy < 0 ? 'right' : 'left');
-      else put('indicator', 'off');
+      else if (tap === 'off') put('indicator', 'off');
+      else indicate(tap);
     });
     ['pointercancel', 'lostpointercapture'].forEach(type => turnStalk.addEventListener(type, e => {
       if (turnGesture?.id === e.pointerId) clearTurn();

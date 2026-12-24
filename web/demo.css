@@ -534,3 +534,110 @@ body.real .ck-wheel .ck-rot, body.real .ck-wheel .ck-stalk-key { pointer-events:
 .ck-turn-btn.on .ck-turn-face { stroke:#ffb552; }
 .ck-turn-btn.on .ck-turn-arrow { animation:stalk-blink .638s linear infinite; animation-delay:inherit; }
 @keyframes stalk-blink { 0%,52.4% {stroke:#ffb552;} 52.5%,100% {stroke:#7d838a;} }
+
+/* ===== (1.38.0) the page's look (bar, panel, split view) and the narrower console: the last word over the rules above ===== */
+:root { --bg:#0e1116; --panel:#151a21; --line:#303945; --text:#edf1f6; --dim:#a4afbd; --accent:#6ca9ef; --on:#2d527c; }
+body { background:radial-gradient(ellipse at 42% 42%,#1b222b 0%,#10151b 45%,#0c1015 100%); font-size:13px; }
+#main { justify-content:flex-start; padding:14px 16px 12px; gap:10px; }
+#viewbar { width:100%; align-self:stretch; padding:8px 10px; border:1px solid #2b3441; border-radius:10px; background:#171d25; box-shadow:0 6px 20px #0003; gap:6px 9px; justify-content:flex-start; }
+#viewbar b { font-size:12px; color:#c4ced9; }
+#viewbar .vbHideT { margin-left:5px; }
+#viewbar .seg2 { flex-wrap:nowrap; border-color:#34404e; }
+#viewbar .seg2 button { padding:5px 8px; font-size:12px; white-space:nowrap; }
+#viewbar .sp { flex:1 1 0; min-width:0; }
+#focusSelect { min-height:30px; }
+#vbTools { flex-wrap:wrap; gap:7px; }
+#vbTools:empty { display:none; }
+#vbTools button, #vbTools select, #focusSelect { font-size:12px; min-height:30px; }
+#grid { margin-top:auto; margin-bottom:auto; }
+body.real #grid { box-shadow:0 0 0 1px #394653,0 18px 45px #0009; border-radius:10px; }
+#legend { width:100%; min-height:24px; padding:5px 7px; border-top:1px solid #28313b; color:#a2aebb; font-size:11px; gap:4px 14px; }
+kbd { color:#e0e8f1; background:#252e39; border-color:#424e5c; }
+#panel { width:clamp(324px,23vw,370px); border-left-color:#36414d; box-shadow:-8px 0 30px #0003; scrollbar-width:thin; scrollbar-color:#495769 #171d25; }
+#topbar { padding:14px 15px 11px; background:#1c242d; gap:7px; }
+#topbar h1 { font-size:18px; letter-spacing:-.025em; }
+#src { font-size:10.5px; line-height:1.55; white-space:pre-line; padding:7px 9px; background:#111820; border:1px solid #303a46; border-radius:6px; }
+#tabs { padding:5px 8px; gap:3px; background:#171e26; border-bottom:1px solid #374352; }
+#tabs button { min-width:0; border-radius:6px; font-size:12.5px; padding:9px 3px; border-bottom:0; }
+#tabs button.on { color:#fff; background:#2b4769; box-shadow:inset 0 -2px 0 #78b7ff; }
+#panel section { padding:13px 14px 15px; border-bottom:1px solid #303a46; }
+#panel section h2 { font-size:16px; font-weight:700; letter-spacing:-.025em; margin-bottom:9px; line-height:1.25; align-items:baseline; gap:5px; flex-wrap:wrap; }
+#panel section h2 .sub { flex:0 0 100%; color:#9eabba; font-size:11px; line-height:1.4; font-weight:400; letter-spacing:0; }
+#panel .lbl { color:#d8e0e9; font-size:12px; font-weight:600; margin-top:10px; line-height:1.42; overflow-wrap:anywhere; }
+#panel .lbl .dim { font-weight:400; color:#a3afbd; }
+#panel .note, #panel .sub, #panel .dim { color:#a6b1be; }
+#panel .seg2 { display:flex; width:100%; flex-wrap:wrap; gap:3px; margin:5px 0 5px; padding:3px; background:#10161d; border:1px solid #34404d; border-radius:7px; }
+#panel .seg2 button { flex:1 1 auto; min-width:0; min-height:29px; padding:4px 6px; border-radius:5px; font-size:12px; line-height:1.3; white-space:normal; color:#cdd6e1; }
+#panel .seg2 button.on { background:#2d527c; color:#fff; box-shadow:inset 0 0 0 1px #598bba; }
+#panel .seg2 button:not(.on):hover { background:#293646; }
+#panel #modeSeg, #panel #kindSeg, #panel #indSeg { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+#panel #stageSeg, #panel #ambSlotSeg { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); }
+#panel #limitSeg { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); }
+#panel #mapSrcSeg { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#panel #adasLanesSeg { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#panel #adasLanesSeg button:last-child { grid-column:1/-1; }
+#panel #wheelHeatSeg { width:auto; flex:1 1 140px; margin:0; }
+#panel #bcBtn { flex:1 1 75px; min-height:30px; }
+#panel #vehmode button { padding:5px 6px; }
+#panel #phase { flex:0 0 auto; }
+#panel .row { gap:6px; }
+#panel button:not(.seg2 button):not(#tabs button), #panel select, #panel input[type=number], #panel input[type=text] { background:#222c38; border-color:#3a4858; color:#e5ebf2; min-height:29px; }
+#panel button:focus-visible, #viewbar button:focus-visible { outline-color:#95c5ff; }
+#panel .slider { grid-template-columns:minmax(54px,70px) minmax(50px,1fr) minmax(43px,58px); gap:7px; }
+#panel #adasMap { width:min(100%,265px); max-width:none; border-color:#435468; border-radius:9px; background:#101820; }
+#panel section details.adv { border-top:1px solid #36414f; }
+body:not(.real) #grid { gap:10px 14px; }
+body:not(.real) .cell > .cap { align-items:center; min-height:30px; gap:6px; padding:4px 6px; margin:0; background:#1a232d; border:1px solid #344250; border-radius:7px; }
+body:not(.real) .cell > .cap b { font-weight:700; font-size:13px; }
+body:not(.real) .cell > .cap > span:not(.sp) { font-size:11px; }
+body:not(.real) .cap button, body:not(.real) .cap select { min-height:23px; }
+body:not(.real) #cCluster .cap label { font-size:10px; gap:3px; }
+body:not(.real) #cCluster .cap select { max-width:112px; }
+body:not(.real) #cockpit { grid-template-columns:minmax(0,1.25fr) minmax(0,.82fr) minmax(0,1.38fr); gap:7px; }
+body:not(.real) .ck-card { border-radius:8px; border-color:#354351; background:radial-gradient(ellipse at 50% 46%,#29333d 0%,#202932 50%,#171e26 100%); }
+body:not(.real) .ck-title { font-size:12px; font-weight:650; line-height:1.3; color:#e1e7f0; padding:8px 7px 3px; white-space:normal; overflow-wrap:anywhere; }
+body:not(.real) .ck-foot { font-size:11px; line-height:1.35; padding:5px 6px 7px; white-space:normal; overflow:visible; text-overflow:clip; color:#cbd5e1; min-height:38px; border-top:1px solid #33404b; background:#171e26; }
+body:not(.real) .ck-foot .ck-sep { margin:0 3px; }
+body:not(.real) .ck-card .ck-svg { filter:drop-shadow(0 3px 5px #0006); }
+body.real .g20-console-svg { transform:none; }
+body.real .ck-pedals .ck-foot, body.real .ck-ctl .ck-foot { color:#edf1f5; text-shadow:0 1px 3px #000; background:#10151abf; border-radius:4px; padding:2px 4px; }
+.ck-turn-btn .ck-turn-face { fill:transparent; stroke:none; }
+.ck-turn-btn .ck-turn-arrow { stroke:#d6dee6; stroke-width:1.4; }
+.ck-turn-btn.on .ck-turn-face { fill:#bd7b3126; stroke:none; }
+@media(max-width:1450px) {
+  #viewbar { gap:5px 7px; }
+  #viewbar .seg2 button { padding:4px 6px; }
+  #vbTools { gap:4px; }
+  body:not(.real) #cCluster .cap { flex-wrap:wrap; justify-content:flex-start; }
+  body:not(.real) #cCluster .cap span:not(.sp) { flex:1 1 100px; }
+  body:not(.real) #cCluster .cap .sp { flex:0; }
+}
+body.narrow #main { padding:10px; }
+body.narrow #panel { width:100%; }
+body.narrow #cockpit { grid-template-columns:1fr 1fr; }
+body.narrow .ck-card { height:230px; }
+body.narrow .ck-ctl { height:265px; grid-column:1/-1; }
+body.narrow #grid { margin:0; }
+body.narrow #viewbar .sp { display:none; }
+@media(max-width:600px) { body.narrow .ck-card { height:170px; } body.narrow .ck-ctl { height:245px; } #viewbar { padding:6px; } #viewbar .vbHideT { margin-left:0; } }
+#viewbar { margin:0; }
+#panel { width:clamp(324px,22vw,356px); }
+#panel #kindSeg { grid-template-columns:1fr 1fr .65fr 1.4fr; }
+#panel #kindSeg button { padding-inline:3px; word-break:keep-all; }
+#panel .lbl, #panel .lbl .dim, .ck-title, .ck-foot { word-break:keep-all; }
+body.narrow #panel { width:100%; }
+/* The console: its height and centre kept, narrow visible panel by 20%.
+   SVG artwork and all control geometry transform together. */
+.g20-console-svg, body.real .g20-console-svg {
+  transform: scaleX(.80);
+  transform-origin: center;
+}
+/* Partially compensate label width so the narrower panel remains readable. */
+.g20-console-svg text {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(1.12,.72);
+}
+
+/* Turn arrows are print/status only: all pointer gestures belong to the single stalk. */
+.ck-turn-stalk .ck-turn-btn { pointer-events:none; }
