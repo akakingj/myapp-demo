@@ -489,7 +489,6 @@ function paintAmbient() {
   const a = Car.amb, g = document.querySelector('#sceneBg .g20-night-ambient');
   if (!a || !g) return;
   const rgb = (c) => 'rgb(' + c.join(',') + ')';
-  g.classList.toggle('ours', a.ours > 0);
   g.querySelectorAll('.amb').forEach((e) => {
     const l = a.lights.find((x) => x.loc === Number(e.dataset.loc));
     if (!l) return;

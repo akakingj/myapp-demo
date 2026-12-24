@@ -417,10 +417,12 @@ body.real #stage, body.real #cluster, body.real #hud2d, body.real #hudMock { ima
 /* G20 pre-LCI photo-based cabin: real screen contents stay live, independent and unfiltered. */
 .g20-cabin-photo { filter:brightness(.94) saturate(.88); transition: filter .4s ease; }
 .g20-night-ambient, .g20-headlamp { opacity:0; transition:opacity .4s ease; }
-/* (1.32.0) the ambient light: each module its own colour (demo.js); by day only while Ambient config drives it, dimmer */
+/* (1.32.0) the ambient light: each module its own colour (demo.js); by day too (1.38.3), its glow and the footwells weaker */
 .g20-night-ambient .amb { transition: color .2s linear, stroke .2s linear, opacity .2s linear; }
 .g20-night-ambient .amb.foot { color: #ffad72; }
-body.real:not(.scene-night) .g20-night-ambient.ours { opacity:.5; }
+body.real:not(.scene-night) .g20-night-ambient { opacity:1; }
+body.real:not(.scene-night) .g20-night-ambient path[filter] { stroke-width:5px; opacity:.45; }
+body.real:not(.scene-night) .g20-night-ambient .foot ellipse { opacity:.14; }
 /* (1.34.0) the BC button while held */
 #bcBtn.on { background: var(--on); color: #fff; }
 #wheelHeatSeg { display: inline-flex; margin-right: 6px; }
@@ -429,6 +431,8 @@ body.real:not(.scene-night) .g20-night-ambient.ours { opacity:.5; }
 .ambLights i.ours { border-color:#fff; }
 #ambSlotSeg button .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; vertical-align:-1px; border:1px solid #0005; }
 body.real.scene-night .g20-cabin-photo { filter:brightness(.30) saturate(.70) hue-rotate(4deg); }
+body.real .g20-strip-off { filter:brightness(.45) saturate(0); }
+body.real.scene-night .g20-strip-off { filter:brightness(.14) saturate(0); }
 body.real.scene-night .g20-night-ambient, body.real.scene-night .g20-headlamp { opacity:1; }
 /* Lay all displays over the actual blank glass areas; controls are independent images plus SVG hit regions. */
 /* (1.31.1) its place on the glass: the scene's (215, -28), low HUD (215, 104), moved by the panel's --hudX / --hudY */
