@@ -97,7 +97,7 @@ const BC = (() => {
   } };
 })();
 const Held = { hud: false };        // (1.26.0) an app holds the HUD's slot (its layers on 'hud')
-const S = { apps: [], order: null, app: null, spec: null, values: {}, stack: [], closed: true, status: 'connecting', conn: { on: false }, focus: null, titles: {}, auto: [] };
+const S = { apps: [], order: null, hidden: [], app: null, spec: null, values: {}, stack: [], closed: true, status: 'connecting', conn: { on: false }, focus: null, titles: {}, auto: [] };
 // what arrived from the app (for the stats and "renderer not built")
 const rx = { frames: 0, msgs: 0, bytes: 0, types: {}, sawFrame: false, feedErr: null };
 const NAMES = { 1: 'HELLO', 2: 'PLACE', 3: 'SHOW', 4: 'ATLAS', 5: 'RAMP', 6: 'LAYER', 7: 'FRAME', 8: 'DROP_LAYER', 9: 'IMAGE/CLAIM', 10: 'GRAB/IMAGE', 11: 'DROP_IMAGE', 12: 'FPS', 13: 'VIDEO', 14: 'DROP_VIDEO',
@@ -151,7 +151,7 @@ function onText(m) {
     $('#ver').textContent = 'v' + m.demo;
     $('#src').textContent = (m.sources || []).map((s) => s.name + ': ' + (s.missing ? '없음' : (s.branch || '?') + ' ' + (s.commit || '') + (s.date ? ' (' + s.date + ')' : ''))).join('\n') + (m.python ? '' : '\nPython 3 없음: idrive7-apps 앱은 빌드할 수 없습니다');
     if (m.cluster) { geoNow = m.cluster; Cluster.geo(m.cluster); }
-    S.apps = m.apps || []; S.order = Array.isArray(m.order) ? m.order : null;
+    S.apps = m.apps || []; S.order = Array.isArray(m.order) ? m.order : null; S.hidden = m.hidden || [];
     buildPicker(S.apps, S.titles);
     // (1.24.1) what serves one app only: shown while that app is there (data-needs: its ids, any of them)
     document.querySelectorAll('[data-needs]').forEach((e) => { e.hidden = !e.dataset.needs.split(/\s+/).some((id) => (m.apps || []).indexOf(id) >= 0); });
@@ -159,6 +159,7 @@ function onText(m) {
     $('#log').replaceChildren();
     break;
   case 'order': S.order = Array.isArray(m.ids) ? m.ids : null; buildPicker(S.apps, S.titles); break;
+  case 'hidden': S.hidden = m.ids || []; buildPicker(S.apps, S.titles); break;
   case 'spec': S.spec = m.spec; S.values = m.values || {}; S.app = m.spec.id; P.busy = null; picker(); buildSettings(); renderHmi(); $('#appname').textContent = m.spec.title; $('#version').textContent = m.spec.version; break;
   case 'settings': S.values = m.values; syncSettings(); break;
   case 'status': setStatus(m.s, m.text, m.app); break;
@@ -1221,25 +1222,42 @@ $('#clearlog').onclick = () => $('#log').replaceChildren();
 // (the demo: Car profile and the AK Cluster apps first, then the car's own order)
 const ORDER = ['car_profile', 'akakingj_cluster_layouts', 'akakingj_cluster_centre', 'akakingj_cluster_info', 'akakingj_cluster_themes', 'idv7lol', 'brake_test', 'warmup', 'service', 'redline', 'gforce', 'ak_water_cup', 'ak_air_flow', 'edrive', 'dyno', 'dtc_scanner', 'draggy', 'doom', 'car_vitals'];
 const PK = { cols: 5, row: 236, padTop: 18, padBottom: 30, view: 640, track: 590 };   // (emu.css: grid rows, padding, .pk-body / .pk-bar height)
-const P = { tiles: [], focus: 0, scroll: 0, busy: null, shown: false };
+const P = { tiles: [], all: [], focus: 0, scroll: 0, busy: null, shown: false };
 // (1.24.0) the user's order (a tile held and dragged; kept in the demo's data): its apps first, new ones after in the car's order
+// (1.38.1) without the apps the user has hidden (panel, 앱 숨기기); P.all: every app in that order
 function buildPicker(apps, titles) {
   const car = ORDER.filter((k) => apps.includes(k)).concat(apps.filter((a) => !ORDER.includes(a)));
   const ids = S.order ? S.order.filter((k) => apps.includes(k)).concat(car.filter((a) => !S.order.includes(a))) : car;
   const was = P.tiles[P.focus] && P.tiles[P.focus].id;
-  P.tiles = ids.map((id) => ({ id, title: titles[id] || id }));
+  P.all = ids;
+  P.tiles = ids.filter((id) => !S.hidden.includes(id)).map((id) => ({ id, title: titles[id] || id }));
   $('.pk-grid').replaceChildren(...P.tiles.map((t, i) => {
     const icon = el('img', { src: '/icon/' + encodeURIComponent(t.id) + '.png', alt: '', draggable: false });
     t.el = el('div', { className: 'pk-tile', role: 'option', 'aria-label': t.title, 'data-i': i }, icon, el('span', { textContent: t.title }));
     return t.el;
   }));
+  if (!P.tiles.length) $('.pk-grid').append(el('div', { className: 'pk-none', textContent: '앱을 모두 숨겼습니다. 패널 [앱] 탭의 앱 숨기기에서 다시 꺼내세요' }));
+  hideList(titles);
   if (was && P.shown) { const i = P.tiles.findIndex((t) => t.id === was); if (i >= 0) pickFocus(i); }
   $('#orderReset').disabled = !S.order;
   picker();
 }
+/** the panel's list of the apps, a tick for each one shown in the picker */
+function hideList(titles) {
+  const n = P.all.length - P.tiles.length;
+  $('#hideCount').textContent = n ? n + '개 숨김' : '모두 보임';
+  $('#hideReset').disabled = !n;
+  const at = document.activeElement && document.activeElement.dataset.hide;    // (the keyboard's place in the list)
+  $('#hideList').replaceChildren(...P.all.map((id) => {
+    const box = el('input', { type: 'checkbox', checked: !S.hidden.includes(id), 'data-hide': id });
+    box.onchange = () => send({ t: 'hide', id, on: !box.checked });
+    return el('label', {}, box, el('img', { src: '/icon/' + encodeURIComponent(id) + '.png', alt: '' }), el('span', { textContent: titles[id] || id }));
+  }));
+  if (at) { const b = $(`#hideList [data-hide="${CSS.escape(at)}"]`); if (b) b.focus({ preventScroll: true }); }
+}
 /** show or hide the picker for S.closed; on showing, the focus goes to the current app's tile */
 function picker() {
-  const on = S.closed && P.tiles.length > 0;
+  const on = S.closed && P.all.length > 0;
   if (on && !P.shown) { const i = P.tiles.findIndex((t) => t.id === S.app); pickFocus(i < 0 ? 0 : i); }
   P.shown = on;
   $('#picker').hidden = !on;
@@ -1326,7 +1344,13 @@ function pickOpen(i) {
     clearInterval(d.edge);
     if (d.ghost) d.ghost.remove();
     P.tiles.forEach((t) => t.el.classList.remove('lift'));
-    if (d.moved) { S.order = P.tiles.map((t) => t.id); $('#orderReset').disabled = false; send({ t: 'order', ids: S.order }); }
+    if (d.moved) {
+      // a hidden app keeps its place: after the app it followed
+      const ids = P.tiles.map((t) => t.id);
+      P.all.forEach((id, k) => { if (!ids.includes(id)) ids.splice(k ? ids.indexOf(P.all[k - 1]) + 1 : 0, 0, id); });
+      S.order = P.all = ids;
+      $('#orderReset').disabled = false; send({ t: 'order', ids: S.order });
+    }
   }
   body.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
@@ -1356,6 +1380,7 @@ function pickOpen(i) {
   body.addEventListener('contextmenu', (e) => e.preventDefault());   // (a long touch: no menu)
 }
 $('#orderReset').onclick = () => send({ t: 'order', ids: null });
+$('#hideReset').onclick = () => send({ t: 'hide' });
 
 /* ---------------- layout: the cluster over the centre display, both 1920 x 720, as large as fit; the panel at the right ---------------- */
 /** the page as the car sits: two columns of the same width, the HUD over the cluster (left), the centre display over

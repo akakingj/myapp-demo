@@ -39,7 +39,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.38.0';
+const DEMO_VERSION = '1.38.1';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -392,8 +392,19 @@ function setOrder(ids) {
     try { if (appOrder) fs.writeFileSync(ORDER_FILE, JSON.stringify(appOrder)); else fs.rmSync(ORDER_FILE, { force: true }); } catch (e) { /* not kept */ }
     toPages({ t: 'order', ids: appOrder });
 }
+// (1.38.1) the apps the user has hidden from the app picker (data/app-hidden.json). Only the tile goes: an app that starts with the car runs on
+const HIDDEN_FILE = path.join(DATA, 'app-hidden.json');
+let appHidden = [];
+try { const o = JSON.parse(fs.readFileSync(HIDDEN_FILE, 'utf8')); if (Array.isArray(o)) appHidden = o.filter((x) => typeof x === 'string'); } catch (e) { /* none hidden */ }
+/** hide an app's tile or show it again; no id: show them all */
+function setHidden(id, on) {
+    if (id === undefined) appHidden = [];
+    else if (listApps().includes(id)) { appHidden = appHidden.filter((x) => x !== id); if (on) appHidden.push(id); }
+    try { if (appHidden.length) fs.writeFileSync(HIDDEN_FILE, JSON.stringify(appHidden)); else fs.rmSync(HIDDEN_FILE, { force: true }); } catch (e) { /* not kept */ }
+    toPages({ t: 'hidden', ids: appHidden });
+}
 function hello() {
-    return { t: 'hello', apps: listApps(), titles: appTitles(), order: appOrder, auto: listApps().filter((id) => REG[id].auto), repo: listApps().reduce((o, id) => { o[id] = REG[id].repo; return o; }, {}),
+    return { t: 'hello', apps: listApps(), titles: appTitles(), order: appOrder, hidden: appHidden, auto: listApps().filter((id) => REG[id].auto), repo: listApps().reduce((o, id) => { o[id] = REG[id].repo; return o; }, {}),
         app: appId, bg: !!BG, touch: Touch.on, demo: DEMO_VERSION, cluster: clusterGeometry(), sources: sourcesInfo(), python: !!PY,
         signs: ROAD.SIGNS };      // (1.25.4: the panel's sign buttons from road.js's one list)
 }
@@ -798,6 +809,7 @@ function onPage(ws, m) {
     case 'app': if (REG[m.id] && m.id !== appId) { appId = m.id; App.openNext = true; build(); } else if (m.id === appId && !App.child && !App.building) { App.openNext = true; build(); } break;
     case 'restart': if (appId) build(); break;
     case 'order': setOrder(m.ids); break;
+    case 'hide': setHidden(m.id, m.on === true); break;
     // the car (demo/preload.js gives it to every app): the automatic drive or the panel's values
     // (1.31.0) the engine's tests: a knock (the engine unit's knock retard and flag, demo/preload.js answers them as the
     // DME does), the rev limiter (a full-throttle pull to the cut in a held gear, twice, then the upshift)
