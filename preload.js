@@ -372,7 +372,10 @@ function slowSignals(feed, v) {
     const STW = { off: 'LDM_STW_OFF', green: 'LDM_STW_GREEN', yellow: 'LDM_STW_YELLOW', red: 'LDM_STW_RED' };
     feed('de.bmw.infotainment.displaydataserver.DisplayDataServer', 'functionalLibraryData', {
         xSpeedLimitAssist: { vSLISpeedValue: lim, ldmAdditionalSign: lim ? 'TAKEOVER_SET' : 'TAKEOVER_NOT_SET', vSLISymbol: lim ? 'LDM_VZA_VSLI_SPEED_LIMIT' : 'LDM_VZA_VSLI_NO_SYMBOL', vSLIDistanceValues: 'LDM_VSLI_DIST_OFF', vSLIAdditionalSign: 'NO_ADDITIONAL_SIGN', statusVZA: lim ? 'STATUS_ACTIVE' : 'STATUS_INACTIVE' },
-        activeCruiseControl: { symbolACC: accOn ? 'LDM_CAR_NORMAL' : 'LDM_CAR_OFF' },
+        // (1.39.1) as the owner's drives: symbolACC the picture of a car ahead alone, barsColorACC the cruise control's own
+        // state, accBarsHUD the distance set, 1 - 4 bars (0: off), with a car ahead or not
+        activeCruiseControl: { symbolACC: (set > 0 ? v.adas && v.adas.lead : accOn) ? 'LDM_CAR_NORMAL' : 'LDM_CAR_OFF', barsColorACC: accOn ? 'LDM_ACTIVE' : 'LDM_OFF',
+            accBarsHUD: accOn ? Math.max(1, Math.min(4, v.assistGap | 0 || 2)) : 0 },
         trafficJamAssist: { steeringWheel: STW[stw] || STW.off, ldmHandsSymbol: stw === 'yellow' || stw === 'red' ? 'LDM_HANDS_ON' : 'LDM_HANDS_OFF',
             laneMarkingLeft: stw === 'green' ? 'LDM_LINE_GREEN_CONTINOUS' : 'LDM_LINE_OFF', laneMarkingRight: stw === 'green' ? 'LDM_LINE_GREEN_CONTINOUS' : 'LDM_LINE_OFF' },
         statusLimiter: lim ? 'STATUS_ACTIVE' : 'STATUS_INACTIVE',
