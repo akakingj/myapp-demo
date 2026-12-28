@@ -553,7 +553,19 @@ const AMB_HPA = 1013;
 function dmeReply(did) {
     const v = fresh() ? VEH : {}, on = (typeof v.rpm === 'number' ? v.rpm : 800) > 400;
     const bytes = (n, raw) => { raw = Math.max(0, Math.min(Math.pow(256, n) - 1, Math.round(raw))); const b = []; for (let i = n - 1; i >= 0; i--) b.push((raw >> (8 * i)) & 0xff); return b; };
+    const is = (n) => typeof n === 'number' && isFinite(n), kpa = (bar) => 101 + bar * 100;
     switch (did) {
+        // (1.40.5) the identifiers the apps ask first now (their app.json's config.dme): the intake air's F40F above all
+        case 0xF40F: return bytes(1, (is(v.iat) ? v.iat : 31) + 40);                                          // intake air, C
+        case 0xF423: return is(v.hpfp) ? bytes(2, v.hpfp * 10) : null;                                        // fuel rail, bar
+        case 0xF40A: return is(v.lpfp) ? bytes(1, v.lpfp / 0.03) : null;                                      // low-pressure fuel, bar
+        case 0xF40E: return is(v.timing) ? bytes(1, (v.timing + 64) * 2) : null;                              // ignition angle, degrees
+        case 0x5814: return is(v.pedal) ? bytes(2, v.pedal / 0.01220703) : null;                              // accelerator, %
+        case 0x4600: return is(v.throttle) ? bytes(2, v.throttle * 128) : null;                               // throttle valve, %
+        case 0xF42F: return is(v.fuelPct) ? bytes(1, v.fuelPct * 2.55) : null;                                // tank, %
+        case 0xF433: return bytes(1, 101);                                                                    // barometer, kPa
+        case 0x580B: return is(v.boostActual) ? bytes(2, kpa(v.boostActual) * 256) : null;                    // boost, kPa absolute
+        case 0x4AB0: return is(v.boostTarget) ? bytes(2, kpa(v.boostTarget) * 256) : null;                    // boost asked for
         case 0x580F: return bytes(1, ((typeof v.iat === 'number' ? v.iat : 31) + 48) / 0.75);                 // intake air, C
         case 0x5853: return bytes(2, (on ? 14.2 : 12.4) * 1000);                                              // battery, mV
         case 0x4436: return bytes(2, AMB_HPA + (on ? 1500 + Math.min(3000, (v.rpm || 0) * 0.6) : 0));        // oil, hPa absolute
