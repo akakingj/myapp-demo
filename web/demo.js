@@ -115,7 +115,7 @@ function connect() {
   };
   ws.onclose = () => { BC.clear(); conn(false); setStatus('disconnected'); setTimeout(connect, 1000); };
 }
-function conn(on) { const c = $('#conn'); c.textContent = on ? '연결됨' : '데모 꺼짐'; c.className = 'pill ' + (on ? 'running' : 'disconnected'); }
+function conn(on) { const c = $('#conn'); c.textContent = on ? '연결됨' : '연결 끊김'; c.className = 'pill ' + (on ? 'running' : 'disconnected'); }
 
 function onBinary(u8) {
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
@@ -316,7 +316,7 @@ function setStatus(s, text, app) {
   const p = $('#status'); p.textContent = STATUS_KO[s] || s; p.className = 'pill ' + s;
   if (app && (s === 'building' || s === 'starting')) { $('#appname').textContent = S.titles[app] || app; S.next = app; }
   const b = $('#builderr');
-  if (s === 'build-error') { b.textContent = text || ''; b.hidden = false; toast('빌드 실패: 로그를 보세요 (이전에 빌드된 앱이 있으면 그대로 실행)'); } else if (s === 'running') { b.hidden = true; toast(null); }
+  if (s === 'build-error') { b.textContent = text || ''; b.hidden = false; b.closest('details').open = true; toast('빌드 실패: 설정 > 개발자 > 소스 · 빌드 정보를 보세요 (이전에 빌드된 앱이 있으면 그대로 실행)'); } else if (s === 'running') { b.hidden = true; toast(null); }
   if (s === 'build-error' && P.busy) { P.busy = null; picker(); }
   overlay();
 }
@@ -547,7 +547,7 @@ function seg(box, items, onPick) {
 }
 const segSync = (box, v) => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(v)));
 function buildCar() {
-  $('#vehmode').querySelectorAll('button').forEach((b) => { b.onclick = () => { send({ t: 'vehmode', mode: b.dataset.v }); if (b.dataset.v === 'manual') $('#advVeh').open = true; }; });
+  $('#vehmode').querySelectorAll('button').forEach((b) => { b.onclick = () => { send({ t: 'vehmode', mode: b.dataset.v }); }; });
   seg($('#stageSeg'), STAGES.map((s) => [s, s]), (v) => manualSet({ stage: v, gear: /^[DSM]$/.test(v) ? Math.max(1, Car.v.gear || 1) : 0 }));
   seg($('#modeSeg'), MODES, (v) => manualSet({ driveMode: v }, true));
   seg($('#kindSeg'), KINDS, (v) => send({ t: 'vtype', v }));
@@ -679,6 +679,7 @@ function syncCar() {
     $('#engTest').textContent = k || (Car.mode === 'auto' && Car.phase === 'limit' ? '리미터: ' + Math.round(Number(Car.v.rpm) || 0) + ' rpm · ' + (Car.v.gear | 0) + '단' : '');
   }
   segSync($('#kindSeg'), Car.kind || 'petrol');
+  $('#studioMMode').hidden = Car.kind !== 'm';
   segSync($('#hudSizeSeg'), Car.extra.hudSize || 'full'); segSync($('#limitSeg'), Car.extra.limit === undefined ? 60 : Car.extra.limit); segSync($('#guideSeg'), Car.extra.guiding === true); segSync($('#assistSeg'), (Number(Car.extra.assist) || 0) > 0);
   {
     const x = Car.extra, speed = Number(x.assist) || 0, gap = Car.world && Car.world.demoAccGap, step = Number(x.assistGap) || 2;
@@ -1414,12 +1415,17 @@ function layout() {
   const focus = View.focus;
   document.body.classList.toggle('focus-display', !!focus);
   document.body.dataset.focus = focus;
-  const real = View.real && !narrow && !focus;
-  if (document.body.classList.contains('real') !== real) { document.body.classList.toggle('real', real); View.tools(real); }
+  const presentation = View.mode === 'presentation' && !focus;
+  const real = View.mode === 'real' && !narrow && !focus;
+  document.body.classList.toggle('real', real);
+  document.body.classList.toggle('presentation', presentation);
+  View.tools(real || presentation);
   const m = $('#main'), cs = getComputedStyle(m), px = (k) => parseFloat(cs[k]) || 0;
   const g = $('#grid'), gs = getComputedStyle(g), gap = parseFloat(gs.columnGap) || 12, rgap = parseFloat(gs.rowGap) || 8;
   const aw = m.getBoundingClientRect().width - px('paddingLeft') - px('paddingRight');
   const bar = ($('#viewbar').offsetHeight || 0) + px('rowGap');
+  document.body.style.setProperty('--studio-drawer-top', Math.max(8, Math.min($('#viewbar').getBoundingClientRect().bottom + 10, window.innerHeight - 220)) + 'px');
+  if (!presentation) { g.classList.remove('studio-no-hud','studio-only-hud','studio-only-seat'); g.style.removeProperty('--screen-max'); }
   if (focus) {
     // Single-screen inspection: fit source aspect ratio, do not change the canvas or exported screenshot pixels.
     const available = narrow ? Math.max(280, window.innerHeight - bar - 75) : m.clientHeight - px('paddingTop') - px('paddingBottom') - bar - ($('#legend').offsetHeight || 0) - 38;
@@ -1434,6 +1440,39 @@ function layout() {
       document.querySelectorAll('.chamber').forEach(e => { e.style.width = Math.round(cw * CHAMBER) + 'px'; });
     }
     if (focus === 'seat') $('#cockpit').style.height = Math.round(Math.min(h, Math.max(250, w * .50))) + 'px';
+    return;
+  }
+  if (presentation) {
+    // (1.40.0) the road and the HUD, the two displays large, the controls: a row for each that shows, the displays as large as the height lets them
+    const hud = !Hide.off('hud'), cluster = !Hide.off('cluster'), mgu = !Hide.off('stage'), seat = !Hide.off('seat');
+    const rows = [], sizes = [];
+    if (hud) { rows.push(narrow ? '"hud"' : '"hud hud"'); sizes.push('var(--road-h)'); }
+    if (narrow) {
+      if (cluster) rows.push('"cluster"');
+      if (mgu) rows.push('"stage"');
+      if (seat) rows.push('"seat"');
+    } else {
+      if (cluster || mgu) {
+        rows.push(cluster && mgu ? '"cluster stage"' : cluster ? '"cluster cluster"' : '"stage stage"');
+        sizes.push('minmax(0,1fr)');
+      }
+      if (seat) { rows.push('"seat seat"'); sizes.push(cluster || mgu ? 'var(--controls-h)' : 'minmax(0,1fr)'); }
+      if (!cluster && !mgu && !seat && hud) sizes[0] = 'minmax(0,1fr)';
+    }
+    g.classList.toggle('studio-no-hud', !hud);
+    g.classList.toggle('studio-only-hud', hud && !cluster && !mgu && !seat);
+    g.classList.toggle('studio-only-seat', seat && !cluster && !mgu && !hud);
+    g.style.width = ''; g.style.height = '';
+    g.style.gridTemplateColumns = ''; g.style.gridTemplateAreas = rows.join(' ');
+    g.style.gridTemplateRows = narrow ? '' : sizes.join(' ');
+    g.style.setProperty('--k', Math.max(.2, aw / 1600));
+    if (!narrow && (cluster || mgu)) {
+      const rh = parseFloat(getComputedStyle(g).gridTemplateRows.split(' ')[hud ? 1 : 0]);
+      g.style.setProperty('--screen-max', Math.max(240, (rh - 46) * W / H + 24) + 'px');
+    } else g.style.removeProperty('--screen-max');
+    stage.style.width = ''; $('#cluster').style.width = ''; $('#hudBox').style.width = '';
+    document.querySelectorAll('.chamber').forEach(e => e.style.width = '');
+    $('#cockpit').style.height = '';
     return;
   }
   if (real) {
@@ -1477,27 +1516,28 @@ function layout() {
   $('#hudBox').style.width = Math.round(h * 800 / 480) + 'px';
   $('#cockpit').style.height = seatH + 'px';
 }
-/** the view: from the driver's seat (the default) or set out; in the driver's seat the captions' tools sit in the bar */
+/** the view (1.40.0): the presentation (the default), from the driver's seat, or set out; in the first two the captions' tools sit in the bar */
 const View = (() => {
-  const KEY = 'mguDemo.view';
-  let real = true, focus = '';
-  try { real = localStorage.getItem(KEY) !== 'grid'; } catch (e) { /* the driver's seat */ }
+  const KEY = 'mguStudio.view';
+  let mode = 'presentation', focus = '', toolsShown = false;
+  try { const saved = localStorage.getItem(KEY); if (['real','presentation','grid'].includes(saved)) mode = saved; } catch (e) { /* default */ }
   const TOOLS = [['label.cv2', '#capCluster'], ['label.cv', '#capCluster'], ['#shotCluster', '#capCluster', '📷 계기판'], ['#shot', '#capStage', '📷 MGU']];
   const v = {
-    get real() { return real; },
+    get mode() { return mode; },
     get focus() { return focus; },
     setFocus(value) { focus = ['hud','stage','cluster','seat'].includes(value) ? value : ''; $('#focusSelect').value = focus; $('#hideSeg').querySelectorAll('button').forEach(b => { b.disabled = !!focus; }); layout(); },
     tools(on) {
+      if (toolsShown === on) return; toolsShown = on;
       TOOLS.forEach(([sel, home, label]) => {
         const e = $(sel); if (!e) return;
         if (on) { if (e.dataset.text === undefined) e.dataset.text = e.textContent; $('#vbTools').append(e); if (label) e.textContent = label; }
         else { $(home).append(e); if (label && e.dataset.text !== undefined) e.textContent = e.dataset.text; }
       });
     },
-    set(on) { real = on; try { localStorage.setItem(KEY, on ? 'real' : 'grid'); } catch (e) { /* this visit */ } segSync($('#viewSeg'), on ? 'real' : 'grid'); v.setFocus(''); },
+    set(value) { mode = value; try { localStorage.setItem(KEY, mode); } catch (e) { /* this visit */ } segSync($('#viewSeg'), mode); v.setFocus(''); },
   };
-  seg($('#viewSeg'), [['real', '🚗 운전석에서'], ['grid', '▦ 나눠 보기']], (x) => v.set(x === 'real'));
-  segSync($('#viewSeg'), real ? 'real' : 'grid');
+  seg($('#viewSeg'), [['real', '운전석'], ['presentation', '프리젠테이션'], ['grid', '나눠 보기']], v.set);
+  segSync($('#viewSeg'), mode);
   $('#focusSelect').addEventListener('change', (e) => v.setFocus(e.target.value));
   return v;
 })();
@@ -1541,12 +1581,25 @@ Road = makeRoad({ $, el, send, seg, segSync });
 if (S.signs) Road.signs(S.signs);
 buildCar();
 layout();
-// (1.28.0) the panel's tabs: only the sections of one shown; the last one looked at kept
+// (1.40.0) the settings, a drawer over the page (it takes no width from the displays). Closed, the keys are the controller's again;
+// only who came by Tab goes back to the button
+{
+  const panel = $('#panel'), button = $('#studioSettings');
+  const open = (on) => {
+    panel.hidden = !on; document.body.classList.toggle('studio-panel-open', on);
+    button.setAttribute('aria-expanded', String(on)); button.textContent = on ? '설정 닫기' : '설정';
+    if (on) $('#studioClose').focus({preventScroll:true}); else (tabbed ? button : stage).focus({preventScroll:true});
+  };
+  button.onclick = () => open(panel.hidden); $('#studioClose').onclick = () => open(false);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { e.preventDefault(); open(false); } });
+}
+// (1.28.0) the settings' tabs, five since 1.40.0: only the sections of one shown; the last one looked at kept
 {
   const KEY = 'mguDemo.tab', tabs = [...document.querySelectorAll('#tabs button')];
   const show = (t) => {
     tabs.forEach((b) => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
     document.querySelectorAll('#panel > section[data-tab]').forEach((sec) => { sec.hidden = sec.dataset.tab !== t; });
+    $('#panel').scrollTop = 0;
     try { localStorage.setItem(KEY, t); } catch (e) { /* not kept */ }
   };
   tabs.forEach((b) => { b.onclick = () => show(b.dataset.tab); });
