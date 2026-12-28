@@ -496,6 +496,10 @@ body.real .g20-console-svg { transform:skewX(5deg); }
 .ck-cruise-key:hover .ck-cruise-hit,.ck-cruise-key:focus-visible .ck-cruise-hit { fill:#ffffff20; stroke:#dce6ecaa; }
 .ck-cruise-key.hit .ck-cruise-hit { fill:#3d9cff55; stroke:#85c8ff; }
 .ck-cruise-key.gap-selected .ck-cruise-hit { stroke:#6be87b; fill:#30b55a18; }
+.ck-heat-ico { stroke:#aeb4ba; }
+.ck-heat-led { fill:#3a3f45; }
+.ck-heat.on .ck-heat-ico { stroke:#ffb340; }
+.ck-heat.on .ck-heat-led { fill:#ffa31a; filter:drop-shadow(0 0 .8px #ffa31a); }
 .ck-cruise-key.disabled { cursor:not-allowed; }
 .ck-cruise-key.disabled:hover .ck-cruise-hit { fill:#10131822; stroke:#a3aab577; }
 .ck-cruise-key:focus-visible .ck-sa-face { stroke:#dce6ecaa; }

@@ -47,6 +47,15 @@ const WHEEL = `
     <g class="ck-cruise-key" data-cruise="set" role="button" tabindex="0" aria-label="현재 속도로 크루즈 설정"><rect class="ck-cruise-hit" x="-69.5" y="4.7" width="10.8" height="8.4" rx="1.6"/><title>SET — 현재 속도로 설정</title></g>
     <g class="ck-cruise-key" data-cruise="plus" role="button" tabindex="0" aria-label="크루즈 설정 속도 높이기"><rect class="ck-cruise-hit" x="-58" y="4.6" width="10.9" height="8.6" rx="1.6"/><title>+1 km/h (Shift+클릭 +10)</title></g>
     <g class="ck-cruise-key" data-cruise="gap" role="button" tabindex="0" aria-label="차간거리 단계 조절"><path class="ck-cruise-hit" d="M-56.8 14.1 L-45.6 14.6 L-44.4 23.2 Q-49 24.1 -56.1 23.5Z"/><title>차간거리 1 → 2 → 3 → 4 → 1 (Shift 역순)</title></g>
+    <!-- (1.40.4) the steering wheel heating: the photo's own empty key at the lower spoke's foot, where the car has it -->
+    <g class="ck-heat ck-cruise-key" data-cruise="heat" role="button" tabindex="0" aria-label="핸들 열선 켜기/끄기" aria-pressed="false">
+      <rect class="ck-cruise-hit" x="-6.4" y="86.8" width="12.8" height="6.3" rx="1.2"/>
+      <g class="ck-heat-ico" fill="none" stroke-width=".42" stroke-linecap="round">
+        <circle cx="-.6" cy="91" r="1.35"/><path d="M-1.95 90.9h2.7M-.6 91v1.3"/>
+        <path d="M-1.7 89.1q-.45-.4 0-.8t0-.8M-.6 89.1q-.45-.4 0-.8t0-.8M.5 89.1q-.45-.4 0-.8t0-.8"/>
+      </g>
+      <rect class="ck-heat-led" x="3.4" y="88.7" width=".8" height="2.6" rx=".4"/><title>핸들 열선 켜기 / 끄기</title>
+    </g>
     <g class="ck-sa ck-cruise-key" data-btn="semi" data-cruise="assist" role="button" tabindex="0" aria-label="크루즈 및 조향 보조 켜기/끄기">
       <rect class="ck-sa-face" x="-68.7" y="14.0" width="11.4" height="9.2" rx="2.6"/>
       <rect class="ck-sa-led" x="-67" y="13.2" width="8.8" height="1.2" rx=".6"/>
@@ -213,6 +222,8 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
     wheelRot.style.transform = `rotate(${steer}deg)`;
     wheelOut.textContent = '조향각 ' + (steer > 0 ? '+' : '') + Math.round(steer) + '°' + (Math.abs(steer) < 3 ? ' (직진)' : steer < 0 ? ' (왼쪽)' : ' (오른쪽)');
     wheelSA.classList.toggle('on', ((x.adas && x.adas.stw) || 'off') !== 'off');
+    const heatKey = wheelCard.querySelector('[data-cruise="heat"]');
+    heatKey.classList.toggle('on', !!x.wheelHeat); heatKey.setAttribute('aria-pressed', String(!!x.wheelHeat));
     const gapKey = wheelCard.querySelector('[data-cruise="gap"]');
     gapKey.classList.toggle('disabled', !accSupported());
     gapKey.setAttribute('aria-disabled', String(!accSupported()));
@@ -328,7 +339,8 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
       } else if (name === 'gap' && accSupported()) {
         const level = ((x.assistGap - 1 + (shifted ? 3 : 1)) % 4) + 1;
         put('assistGap', level);
-      } else return;
+      } else if (name === 'heat') put('wheelHeat', !x.wheelHeat);
+      else return;
       key.classList.add('hit'); setTimeout(() => key.classList.remove('hit'), 220);
     };
     // (1.34.0) RES / CANCEL held: the body controller reports Cancel down while it is (Engine Config's steering wheel

@@ -208,6 +208,7 @@ store=none
 - **M MODE** (ROAD · SPORT · TRACK): M 차의 M 버튼처럼 `MDrive.controlDisplayMSystems`를 보냅니다(ROAD: CID 카드
   `MODE1_INFO`, SPORT: `MODE2_INFO`, TRACK: 주행 모드 `FAHRMODUS_3_DEFAULT`). Redline · AK HUD Info의 M MODE HUD를 봅니다
   (Redline: 설정 > Enable M mode in HUD).
+- **핸들의 열선 버튼** (1.40.4): 핸들 아래 스포크 끝, 순정 열선 버튼 자리를 누르면 켜지고 꺼집니다. 켜지면 그림과 불이 주황색이고, 설정의 **핸들 열선**과 같은 값입니다.
 - **핸들 열선 끔 · 켬**: `SteeringWheelClimate.heatingState`(`{ heating }`). AK Cluster · AK Cluster Plus가 AUTO H 위에 핸들 열선 불을
   켭니다.
 - **BC 버튼**: 누르고 있는 동안(또는 핸들 뒤 왼쪽 레버 끝의 BC) 왼쪽 스토크의 BC가 눌린 것으로 보냅니다(`Light.IndicatorSteeringColumn` · `Complete`의
@@ -286,6 +287,7 @@ store=none
   - 방향지시등은 화면의 운전자 카메라 덮개 아래에만 켜집니다. 하우징 맨 위 칸은 방향지시등이 아니라서 비워 둡니다.
   - **연동**: 방향지시등 · 비상등은 깜빡이고, 밤이면 하향등 · 미등이 켜집니다. 센터 콘솔의 주차 브레이크(P), AUTO H, DSC OFF 버튼도 경고등과 연동됩니다.
   - 회전계 오른쪽의 AUTO H · 주차 브레이크(빨강) · 조향 시스템 경고등은 G20 계기판 사진의 순정 위치에 있습니다.
+  - 미션오일 온도는 차처럼 `BasicDataSet`(온도 +48)과 변속기 제어기(0x18)의 진단 답(22 `6000`, 온도 +40)으로도 보냅니다(1.40.4). AK Cluster Plus · M Vitals · Warm-Up에서 나옵니다. 앱은 값이 한 번 변해야 믿으므로, 앱이 켜진 뒤 첫 12초는 1도 낮게 보냅니다.
   - 타이어 공기압 · 온도는 차처럼 `de.bmw.infotainment.vehicle.TPMS`(압력 0.1 bar, 온도 +40, 목표 2.5 bar)로도 보냅니다. 타이어 값을 TPMS에서 읽는 앱이 데모 값을 받습니다.
   - AUTO H를 켜면 앱에도 차처럼 `VehicleStabilizationManagement.StandStillFunction`(켜짐, 서 있으면 차를 붙잡는 중)을 보내고, 기어의 S · M은 `MDrive.dataDisplayGearbox`로 보냅니다. 계기판 앱이 화면 전체를 그리는 동안에는 데모의 순정 AUTO H 표시등을 숨깁니다(차에서도 순정 표시등은 앱 화면 아래에 있습니다).
 

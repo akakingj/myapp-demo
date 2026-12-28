@@ -347,6 +347,9 @@ function slowSignals(feed, v) {
     // the engine's kind (kit/runtime/engine.js reads it for its Auto: petrol or diesel; a plug-in hybrid's: HYBRIDMOTOR)
     if (v.typeEngine) feed('de.bmw.infotainment.vehicle.Vehicle2', 'statusVehiclePartType', { typeEngine: v.typeEngine });
     if (mode) feed('de.bmw.infotainment.drivingexcitement.FES', 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: mode });
+    // (1.40.4) the gearbox oil as the car's own signal (degrees + 48): Plus, Store, M Vitals, Redline, Warm-Up read it there.
+    // A degree lower in an app's first 12 s: they take it only once it has moved (some cars leave it at one number)
+    if (num(v.gearbox)) feed('de.bmw.infrastructure.analytics.BasicDataSet', 'basicDataSet', { valueTemperatureTransmissionOil: Math.max(0, Math.min(254, Math.round(v.gearbox) + (process.uptime() < 12 ? 47 : 48))) });
     // the gearbox's programme (AK Cluster', Centre's and HUD Info's D / S / M letter): S and M as the car names them, else D
     feed('de.bmw.infotainment.misc.MDrive', 'dataDisplayGearbox', { displayProgramGearbox: v.stage === 'S' ? 'S_MINUS_PROGRAMM' : v.stage === 'M' ? 'M_MINUS_PROGRAMM' : 0 });
     // Auto Hold's state (AK Cluster' AUTO H at the KOMBI's place): off, on, holding the car
@@ -544,6 +547,8 @@ function bdcReply(did) {
     if (did === 0xE4B4) { const b = new Array(18).fill(0); b[5] = VEH && VEH.keys && VEH.keys.cancel ? 1 : 0; return b; }
     return null;
 }
+/** (1.40.4) the gearbox unit (0x18): its oil temperature (6000, degrees + 40); its voltages are left to the engine unit's */
+const egsReply = (did) => { const t = fresh() ? VEH.gearbox : null; return did === 0x6000 && typeof t === 'number' ? [Math.max(0, Math.min(255, Math.round(t) + 40))] : null; };
 const AMB_HPA = 1013;
 function dmeReply(did) {
     const v = fresh() ? VEH : {}, on = (typeof v.rpm === 'number' ? v.rpm : 800) > 400;
@@ -575,14 +580,14 @@ function demoDiag(mod) {
         async readMany(ecu, dids) {
             const out = [0x62];
             for (const did of dids) {
-                const r = ecu === 0x12 ? dmeReply(did) : ecu === 0x40 ? bdcReply(did) : null;
+                const r = ecu === 0x12 ? dmeReply(did) : ecu === 0x40 ? bdcReply(did) : ecu === 0x18 ? egsReply(did) : null;
                 if (r) out.push((did >> 8) & 0xFF, did & 0xFF, ...r);
             }
             return out.length > 1 ? out : [0x7F, 0x22, 0x31];
         }
         async physical(ecu, sid, data) {
             const did = sid === 0x22 && data && data.length >= 2 ? (data[0] << 8) | data[1] : -1;
-            const r = ecu === 0x12 && did >= 0 ? dmeReply(did) : ecu === 0x40 && did >= 0 ? bdcReply(did) : null;
+            const r = ecu === 0x12 && did >= 0 ? dmeReply(did) : ecu === 0x40 && did >= 0 ? bdcReply(did) : ecu === 0x18 && did >= 0 ? egsReply(did) : null;
             return r ? [0x62, data[0], data[1]].concat(r) : [0x7F, sid, 0x31];
         }
     }
