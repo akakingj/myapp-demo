@@ -17,48 +17,48 @@ export function makeHud({ $ }) {
     c.strokeStyle = '#d8191b'; c.lineWidth = r * 0.22; c.beginPath(); c.arc(x, y, r * 0.86, 0, 7); c.stroke();
     c.fillStyle = '#111'; c.font = '700 ' + Math.round(r * (n >= 100 ? 0.78 : 0.95)) + 'px ' + FONT; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), x, y + r * 0.05);
   }
-  function car(x, y, w) {               // the car ahead, from behind
-    const h = w * 0.82;
-    c.fillStyle = '#c9ced6'; c.beginPath(); c.moveTo(x - w * 0.36, y - h * 0.55); c.lineTo(x + w * 0.36, y - h * 0.55); c.lineTo(x + w * 0.46, y - h * 0.1); c.lineTo(x - w * 0.46, y - h * 0.1); c.closePath(); c.fill();
-    c.fillStyle = '#5a626d'; c.fillRect(x - w * 0.3, y - h * 0.48, w * 0.6, h * 0.28);
-    c.fillStyle = '#d8dde4'; c.fillRect(x - w * 0.5, y - h * 0.12, w, h * 0.42);
-    c.fillStyle = '#e04a3f'; c.fillRect(x - w * 0.46, y - h * 0.04, w * 0.2, h * 0.1); c.fillRect(x + w * 0.26, y - h * 0.04, w * 0.2, h * 0.1);
-    c.fillStyle = '#2a2f36'; c.fillRect(x - w * 0.44, y + h * 0.28, w * 0.18, h * 0.14); c.fillRect(x + w * 0.26, y + h * 0.28, w * 0.18, h * 0.14);
+  function car(x, y) {                  // the car ahead, from behind: 40 wide, 33 high, standing at y
+    const P = (col, pts) => { c.fillStyle = col; c.beginPath(); pts.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](x + a, y + b)); c.closePath(); c.fill(); };
+    P('#d9dcd6', [[-13, -32], [13, -32], [16, -28], [19.5, -16], [19.5, -4], [17, -1], [-17, -1], [-19.5, -4], [-19.5, -16], [-16, -28]]);
+    P('#2b2f33', [[-12.5, -27], [12.5, -27], [15.5, -18], [-15.5, -18]]);
+    P('#6b5a52', [[-18, -12], [18, -12], [16, -5.5], [-16, -5.5]]);
+    P('#b8392c', [[-18, -12], [-8, -11], [-9, -8], [-17, -8]]); P('#b8392c', [[18, -12], [8, -11], [9, -8], [17, -8]]);
+    P('#e6e4da', [[-7, -10], [7, -10], [6, -5.5], [-6, -5.5]]);
+    P('#f3f1e6', [[-19.5, -8], [-13, -5], [-13, -2.5], [-18.5, -2.5]]); P('#f3f1e6', [[19.5, -8], [13, -5], [13, -2.5], [18.5, -2.5]]);
   }
-  // As two photos of the car's HUD at work (Dec 16 2026): one small block right over the speed - the car
-  // ahead, the set speed under a small arc at its right, the cruise's distance as bars between the lines and, with the
-  // steering assist on, the lines and the wheel in its colour. (1.40.2) Its places measured in both photos against AK HUD
-  // Info's rev counter and toll gate, whose places are known (within 2 px of each other): nothing over y 218, the
-  // apps' rev counter ends there or beside it
-  function assist(set, stw, gapLevel) {
-    const cx = 275, Y = '#cbe24c';
-    const G = stw === 'yellow' ? '#e2d43a' : stw === 'red' ? '#ff4b3e' : '#56d24a';
-    car(cx, 236, 38);
+  // BMW's driving assistant as photos of the car's HUD show it (Dec 16 and 28 2026): one small block right over the
+  // speed, its places measured in the photos (Dec 16's against AK HUD Info's rev counter and toll gate, whose places are
+  // known). (1.40.3) The cruise control's parts in its green, the lines and the wheel in the
+  // steering assist's colour. The cruise's chosen distance (1 - 4) is always that many separate bars
+  // up from the wheel, never one filled band (the photos' glare only runs them together). A car ahead (lead) stands right
+  // on the top bar, so a shorter distance has it lower; without one no car. Nothing over y 218
+  function assist(set, stw, gapLevel, lead) {
+    const cx = 275, on = stw && stw !== 'off', n = Number.isInteger(gapLevel) ? Math.max(1, Math.min(4, gapLevel)) : 4;
+    const ACC = '#9fe63c', G = stw === 'yellow' ? '#e2d43a' : stw === 'red' ? '#ff4b3e' : ACC;
+    const BOT = 287, STEP = 7.3, half = (y) => 29 - (BOT - y) * 0.275, top = BOT - n * STEP;
+    const band = (y0, y1) => { c.beginPath(); c.moveTo(cx - half(y0), y0); c.lineTo(cx + half(y0), y0); c.lineTo(cx + half(y1), y1); c.lineTo(cx - half(y1), y1); c.closePath(); c.fill(); };
+    c.fillStyle = c.strokeStyle = ACC; c.lineCap = 'round';
     if (set > 0) {
-      c.strokeStyle = Y; c.lineWidth = 2.4; c.lineCap = 'round';
-      c.beginPath(); c.arc(327, 251, 25, Math.PI * 1.5 - 0.68, Math.PI * 1.5 + 0.68); c.stroke();
-      c.beginPath(); c.moveTo(317, 226); c.lineTo(314, 221); c.stroke();
-      c.fillStyle = Y; numFont(c, 22, 700); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(String(set), 327, 255);
-    }
-    // the cruise's chosen distance: bars between the lines, wider towards the car (not one filled band); the steering
-    // assist adds the lines and the wheel over the nearest bars, in its colour
-    const on = stw && stw !== 'off', col = on ? G : '#56d24a';
-    if (set > 0 || on) {
-      const bars = Number.isInteger(gapLevel) ? Math.max(1, Math.min(4, gapLevel)) : 4;
-      for (let k = 4 - bars; k < 4; k++) {
-        c.fillStyle = col;
-        const y = 258 + k * 8, hw = 21 + k * 2.5;
-        c.beginPath(); c.moveTo(cx - hw, y); c.lineTo(cx + hw, y); c.lineTo(cx + hw + 1.5, y + 5); c.lineTo(cx - hw - 1.5, y + 5); c.closePath(); c.fill();
-      }
+      // the cruise control's mark (an arc, a ball on a stem) over the set speed
+      c.lineWidth = 3; c.beginPath(); c.arc(327, 251, 24.5, Math.PI * 1.5 - 0.68, Math.PI * 1.5 + 0.68); c.stroke();
+      c.lineWidth = 2.4; c.beginPath(); c.moveTo(319, 227); c.lineTo(316.5, 222); c.stroke();
+      c.beginPath(); c.arc(316, 221.5, 2.3, 0, 7); c.fill();
+      numFont(c, 23, 600); c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(String(set), 327, 255);
+      if (lead) car(cx, top - 4.5);
+      c.fillStyle = ACC;
+      for (let k = 0; k < n; k++) band(BOT - (k + 1) * STEP + 2, BOT - k * STEP);
     }
     if (on) {
-      c.strokeStyle = G; c.lineWidth = 3; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(cx - 30, 261); c.lineTo(cx - 46, 296); c.moveTo(cx + 30, 261); c.lineTo(cx + 46, 296); c.stroke();
-      // the wheel: filled in the colour over the nearest bars, its rim and spokes dark
-      c.fillStyle = G; c.beginPath(); c.arc(cx, 300, 20, 0, 7); c.fill();
-      c.strokeStyle = '#123a16'; c.lineWidth = 2.4;
-      c.beginPath(); c.arc(cx, 300, 15, 0, 7); c.stroke();
-      c.beginPath(); c.moveTo(cx - 15, 298); c.lineTo(cx + 15, 298); c.moveTo(cx, 300); c.lineTo(cx, 315); c.stroke();
+      const y0 = set > 0 && lead ? 261 + (4 - n) * 4 : 261, x0 = 30 + (y0 - 261) * 0.457;
+      c.fillStyle = c.strokeStyle = G; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(cx - x0, y0); c.lineTo(cx - 46, 296); c.moveTo(cx + x0, y0); c.lineTo(cx + 46, 296); c.stroke();
+      // the wheel: its rim, a hub, two spokes across and one down; see-through between them
+      const wy = 299.5;
+      c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.arc(cx, wy, 20, 0, 7); c.fill(); c.restore();
+      c.lineWidth = 3.4; c.beginPath(); c.arc(cx, wy, 19.5, 0, 7); c.stroke();
+      c.beginPath(); c.ellipse(cx, wy + 0.5, 12.5, 8.5, 0, 0, 7); c.fill();
+      c.fillRect(cx - 19, wy - 1, 38, 5);
+      c.beginPath(); c.moveTo(cx - 8, wy + 5); c.lineTo(cx + 8, wy + 5); c.lineTo(cx + 4.5, wy + 19); c.lineTo(cx - 4.5, wy + 19); c.closePath(); c.fill();
     }
   }
   function noPassing(x, y, r) {         // no overtaking: a red ring, a red car beside a black one
@@ -99,8 +99,8 @@ export function makeHud({ $ }) {
       c.closePath(); c.fill();
     }
   }
-  /** v: the car's values; x: the extras (limit, hudSize full | low, guiding: a route guided, assist: the driving assistant's set speed, 0 off); waze: the app's map is on the HUD */
-  function draw(v, x, waze, route, held) {
+  /** v: the car's values; x: the extras (limit, hudSize full | low, guiding: a route guided, assist: the driving assistant's set speed, 0 off); waze: the app's map is on the HUD; lead: the camera has a car ahead in our lane */
+  function draw(v, x, waze, route, held, lead) {
     const speed = Math.round(Number(v.speed) || 0), low = x.hudSize === 'low', nav = x.guiding === true && !waze && !held, limit = Number(x.limit) || 0;
     // the next turn's distance: the server's (Nav), as the map pictures and Turn View show it
     const dist = route && typeof route.dist === 'number' ? route.dist : 300;
@@ -119,14 +119,14 @@ export function makeHud({ $ }) {
       lanes(547, 256 + dy, 82, 33, 3, 2);
     }
     const acc = Number(x.assist) || 0, stw = (x.adas && x.adas.stw) || 'off';
-    if ((acc || stw !== 'off') && !low) assist(acc, stw, x.assistGap);
+    if ((acc || stw !== 'off') && !low) assist(acc, stw, x.assistGap, !!lead);
     if (limit) sign(178, 355 + dy, 26, limit);
-    // the speed: its figures ending at 298 on a bar, km/h beside on its own bar (the sign leaves the baseline in the middle)
+    // the speed: its figures ending at 299 on a bar, km/h beside on its own bar (the sign leaves the baseline in the middle)
     c.textBaseline = 'alphabetic';
     c.fillStyle = '#fff'; numFont(c, 50, 700); c.textAlign = 'right';
-    c.fillText(String(speed), 298, 377 + dy);
+    c.fillText(String(speed), 299, 374 + dy);
     const sw = c.measureText(String(speed)).width;
-    numFont(c, 21, 700); c.textAlign = 'left'; c.fillText('km/h', 306, 352 + dy);
+    numFont(c, 17, 700); c.textAlign = 'left'; c.fillText('km/h', 306, 350 + dy);
     c.fillStyle = 'rgba(235,238,242,.9)';
     c.fillRect(Math.min(223, 298 - sw - 4), 328 + dy, Math.max(76, sw + 5), 3); c.fillRect(304, 328 + dy, 40, 3);
     if (acc && limit && low) noPassing(376, 355 + dy, 20);

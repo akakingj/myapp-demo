@@ -1180,7 +1180,7 @@ function strip() {
   $('#map').style.display = mapOn(x) ? 'flex' : 'none';
   $('#hudMap').style.display = x.waze === 'hud' ? 'block' : 'none';
   $('#hudBox').classList.toggle('low', x.hudSize === 'low');
-  if (Hud) Hud.draw(d, x, x.waze === 'hud', Car.nav, Held.hud);
+  if (Hud) Hud.draw(d, x, x.waze === 'hud', Car.nav, Held.hud, Car.world && Car.world.lead != null);
 }
 // (1.25.0) the map slot's drawn picture, about 30 a second while it shows
 let MapView = null, mapDrawn = 0;
