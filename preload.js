@@ -124,6 +124,8 @@ setInterval(() => {
    the left-turn arrow lit (1.20.0, as drives on the car showed: with red or green); the car ahead
    by its object ID (255: none). Each veh message: about 20 a second, as the car's 18. */
 const OBJ_IF = 'de.bmw.environmentalmodel.ObjectRecognitionFrontCamera2', TL_IF = 'de.bmw.environmentalmodel.TrafficLightRecognitionFrontCameraLegacy', GAP_IF = 'de.bmw.dass.GapVehicleAhead';
+// (1.39.0) the car's gong player: AK HUD Info's departure alerts ask it for a sound (requestGong); the page plays a beep (web/demo.js)
+const GONG_IF = 'de.bmw.infotainment.gp.gongplayer.IGPCommand';
 /* (1.20.0) the camera's lanes, as AK Cluster' adas_lanes.js reads them (its test's fields, the drives of Nov 29
    2026): laneRecognitionFront.widthEgoLane (m); laneBoundaryFront[] { existenceProbability, pointSegment1.y (m, + left),
    horizontalCurvatureSegment1 (1/m, + left), curvatureChangeSegment1, headingAngleSegment1, viewRange };
@@ -162,7 +164,9 @@ function adasSignals(feed, w) {
     // ((1.17.0) the public list's light drive: a light with no distance of its own, x 255 - AK HUD Info takes the list's)
     fire(TL_IF, 'RecognitionTrafficLightCamera', c === undefined ? { trafficLightID: 63, trafficLightColor: 15, trafficLightArrow: 0, trafficLightStatus: 0 }
         : { trafficLightID: 4, trafficLightColor: c, trafficLightArrow: w.arrow ? 1 : 0, trafficLightStatus: 0, trafficLightPositionX: w.lightNoX ? 255 : 60, trafficLightPositionY: 150, trafficLightPositionZ: 45, qualityRecognitionTrafficLight: 6 });
-    feed(GAP_IF, 'DataFrontVehicle', { frontVehicleObjectID: on && w.lead ? w.lead : 255 });
+    // (1.39.0) with its gap, as the radar's: 0.0625 m steps, 2 m less than the camera's place of it (the apps' lead.js, adas_gap.js)
+    const lead = on && w.lead ? w.objs.find((o) => o.id === w.lead) : null;
+    feed(GAP_IF, 'DataFrontVehicle', { qualifierEventDataFunctionFrontVehicle: 1, frontVehicleObjectID: lead ? lead.id : 255, frontVehicleGapX: lead ? Math.max(1, Math.round((lead.z - 2) / 0.0625)) : 0 });
 }
 
 /* ---------------- (1.16.0) the events the apps subscribe to (ctx.signals.on): the stub has fields only ----------------
@@ -219,10 +223,17 @@ function eventSignals(sig) {
         },
         proxy(iface, inst, ...a) {
             if (iface === LIST_IF) return Promise.resolve({ __demoList: true });
+            if (iface === GONG_IF) return Promise.resolve({ __demoIface: GONG_IF });
             return typeof sig.proxy === 'function' ? sig.proxy(iface, inst, ...a) : Promise.reject(new Error('emulator: no SOME/IP'));
         },
         call(proxy, method, ...a) {
             if (proxy && (proxy.__demoIface === ICAM_IF || proxy.__demoIface === XVIEW_IF)) return CamUnit.call(method, a[0]);
+            if (proxy && proxy.__demoIface === GONG_IF && method === 'requestGong') {
+                const q = a[0] || {};
+                send({ t: 'gong', type: String(q.type) });
+                setTimeout(() => fire(GONG_IF, 'gongStatusChangeAndConfirmation', { identifier: q.identifier, gongHandle: q.handle, gongStatus: 'PLAYING' }), 30);
+                return Promise.resolve({});
+            }
             if (proxy && proxy.__demoList) return method === 'queryContent' ? Promise.resolve(eventList()) : Promise.reject(new Error('demo: ' + method + ' not here'));
             return typeof sig.call === 'function' ? sig.call(proxy, method, ...a) : Promise.reject(new Error('emulator: no SOME/IP'));
         },
@@ -231,6 +242,10 @@ function eventSignals(sig) {
         loadConfig(iface, ...a) {
             if (iface === 'de.bmw.body.Light') return { iface, fields: { IndicatorSteeringColumn: { type: 's' }, IndicatorSteeringColumnComplete: { type: 's' },
                 StatusFunctionsIndicators: { type: 's' }, StatusFunctionsIndicators2: { type: 's' } } };
+            // (1.39.0) the car ahead and the gong player: an app looks here first, and reads nothing the car does not have
+            if (iface === GAP_IF) return { iface, fields: { DataFrontVehicle: { type: 's' } } };
+            if (iface === OBJ_IF) return { iface, broadcasts: { ObjectRecognition: {}, ObjectPosition: {} } };
+            if (iface === GONG_IF) return { iface, methods: {} };
             return typeof sig.loadConfig === 'function' ? sig.loadConfig(iface, ...a) : null;
         },
         // (1.32.0) the ambient light's colour slot set (BMW's menu: FARBAUSWAHL_n), to the server; its status comes back

@@ -653,3 +653,5 @@ body.narrow #panel { width:100%; }
 .pk-none { grid-column:1 / -1; align-self:center; text-align:center; color:#9aa3ad; font-size:calc(var(--u) * 26); }
 /* (1.38.2) a tile's name: the line tall enough for its letters' tops and tails (it cuts what overflows) */
 .pk-tile span { line-height:1.5; margin-block:-.15em; }
+/* (1.39.0) the departure alert test under way */
+[data-go].on { background:var(--on); color:#fff; border-color:transparent; }

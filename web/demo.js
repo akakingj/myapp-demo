@@ -175,6 +175,7 @@ function onText(m) {
   case 'focus': S.focus = m.id; renderHmi(); break;
   case 'soft': { const s = $('#soft'); if (m.png) { s.src = 'data:image/png;base64,' + m.png; s.hidden = false; } else { s.hidden = true; s.removeAttribute('src'); } break; }
   case 'note': toast(m.s, true); break;
+  case 'gong': gong(m.type); break;
   // the demo's own: the car, the background apps, the cluster
   case 'veh': Car.update(m); break;
   case 'bg': bgList(m.apps); break;
@@ -321,6 +322,25 @@ function setStatus(s, text, app) {
 }
 let toastT = null;
 function toast(t, info) { const e = $('#toast'); clearTimeout(toastT); e.hidden = !t; e.classList.toggle('info', !!info); e.textContent = t || ''; if (t) toastT = setTimeout(() => { e.hidden = true; }, 6000); }
+/* (1.39.0) a sound an app asked of the car's gong player: the car's own sounds are not here, so a beep - its pitch by the name,
+   three short ones for a warning. The browser plays nothing before the page's first click or key. */
+let audio = null;
+const wakeAudio = () => { try { audio = audio || new AudioContext(); if (audio.state === 'suspended') audio.resume(); } catch (e) { audio = null; } };
+['pointerdown', 'keydown'].forEach((k) => window.addEventListener(k, wakeAudio, { capture: true, passive: true }));
+function gong(type) {
+  const ready = !!audio && audio.state === 'running';
+  toast('알림음 ' + type + (ready ? ' · 데모의 비프음 (실차 소리와 다름)' : ' · 화면을 한 번 누르면 다음부터 소리가 납니다'), true);
+  if (!ready) return;
+  let h = 0;
+  for (const c of type) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const f = 440 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][h % 10] / 12), warn = /FAILURE|ERROR|TOR|ASILA|^(I?WA|CWA|IWS)$/.test(type);
+  for (let i = 0; i < (warn ? 3 : 1); i++) {
+    const t = audio.currentTime + 0.02 + i * 0.2, len = warn ? 0.14 : 0.9, o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.22, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + 0.02);
+  }
+}
 $('#restart').onclick = () => send({ t: 'restart' });
 $('#shot').onclick = () => screenshot().catch((e) => { console.warn('screenshot:', e); toast('저장 실패: ' + (e.message || e)); });
 
@@ -637,7 +657,7 @@ Car.update = (m) => {
   Car.phase = m.phase; Car.kind = m.kind || 'petrol'; Car.kindFrom = m.kindFrom;
   Car.indAt = m.indAt || 0; Car.knock = m.knock || null; Car.amb = m.amb || null; paintAmbient(); Car.keys = m.keys || null; paintKeys();      // (1.30.0: the turn signal's beat start, the knock test)
   syncCar();
-  if (Adas) Adas.update(Car.extra, m.adas);
+  if (Adas) Adas.update(Car.extra, m.adas, m.go);
   if (Road) Road.update(Car.extra, m.road, Car.v && Car.v.speed);
 };
 function syncCar() {

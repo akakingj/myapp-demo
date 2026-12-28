@@ -40,6 +40,15 @@ export function makeAdas({ $, el, send, seg, segSync }) {
   $('#adasClear').onclick = () => { send({ t: 'adas', op: 'clear' }); sel = null; };
   $('#adasReset').onclick = () => { send({ t: 'adas', op: 'reset' }); sel = null; };
   $('#adasView').onclick = () => send({ t: 'adasView' });
+  // (1.39.0) AK HUD Info's departure alerts (the server's goStart)
+  const goBtns = [...document.querySelectorAll('[data-go]')];
+  goBtns.forEach((b) => { b.onclick = () => send({ t: 'goTest', v: b.dataset.go }); });
+  const GO_KO = { roll: '10 km/h로 움직이는 중', lead: { wait: '정차, 앞차 7 m', go: '앞차 출발' }, light: { wait: '정차, 빨간불', go: '초록불로 바뀜' } };
+  function goNote(g) {
+    goBtns.forEach((b) => b.classList.toggle('on', !!g && g.kind === b.dataset.go));
+    const t = !g ? '' : g.step === 'roll' ? GO_KO.roll : GO_KO[g.kind][g.step];
+    if ($('#goNote').textContent !== t) $('#goNote').textContent = t;
+  }
 
   const shown = () => {
     if (!state || state.mode === 'off') return [];
@@ -168,7 +177,8 @@ export function makeAdas({ $, el, send, seg, segSync }) {
   cv.addEventListener('pointercancel', end);
 
   return {
-    update(extra, w) {
+    update(extra, w, go) {
+      goNote(go);
       state = extra && extra.adas ? extra.adas : null; world = w || null;
       if (sel && state && !(state.objs || []).some((o) => o.id === sel)) sel = null;
       segSync($('#adasModeSeg'), state ? state.mode : 'off');
