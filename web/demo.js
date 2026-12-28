@@ -954,9 +954,11 @@ function glassView(g) {
   $('#cluster').classList.toggle('car', carView !== 'off');
   if (carView === 'off' || carView === 'lcd') { sv.innerHTML = ''; return; }
   const out = [];
-  // the corners: the left edge as measured, the right its mirror; hidden (black), the glass's edge a thin line
+  // the corners: hidden (black), the glass's edge a thin line, the right one the left's mirror. (1.40.1) 27 px above the
+  // app's inCorner, a place its layouts keep clear of: the owner's photo has the edge at y 160 at x 1858 and 125 at
+  // 1808 (AK Cluster' auto_hold.js), so AUTO H shows whole
   if (g.corner && g.corner.length > 1) {
-    const L = g.corner, R = L.map(([x, y]) => [1920 - x, y]);
+    const L = g.corner.map(([x, y]) => [x, y - 27]), R = L.map(([x, y]) => [1920 - x, y]);
     const poly = (pts, corner) => '<path d="M' + corner + ' L' + pts.map((p) => p.join(' ')).join(' L') + ' Z" fill="#000"/>';
     out.push(poly(L, '0 0'), poly(R, '1920 0'));
     out.push('<polyline points="' + L.map((p) => p.join(',')).join(' ') + '" fill="none" stroke="#3b424c" stroke-width="3"/>');
