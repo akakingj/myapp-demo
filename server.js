@@ -39,7 +39,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.40.5';
+const DEMO_VERSION = '1.41.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -831,13 +831,15 @@ function onPage(ws, m) {
         Veh.auto = { phase: 'limit', t: 0, hit: 0, hold: 0 };
         appLog('info', 'demo: rev limiter (' + K.limiter + ' rpm, gear ' + g + ')'); toPages(vehMsg()); break;
     }
-    case 'vehmode': goEnd(); Veh.mode = m.mode === 'manual' ? 'manual' : 'auto'; if (Veh.mode === 'auto') Veh.auto = { phase: 'idle', t: 0 }; toPages(vehMsg()); break;
+    case 'pwr': pwrSet(m.s); break;
+    case 'vehmode': goEnd(); if (m.mode !== 'manual' && Pwr.s !== 'on') pwrNow(); Veh.mode = m.mode === 'manual' ? 'manual' : 'auto'; if (Veh.mode === 'auto') Veh.auto = { phase: 'idle', t: 0 }; toPages(vehMsg()); break;
     case 'vehset':
         goEnd();
         if (m.v && typeof m.v === 'object') {
             if (!m.keep) Veh.mode = 'manual';             // (keep: the drive mode, set while the drive goes on)
             Object.keys(m.v).forEach((k) => {
                 if (!Object.prototype.hasOwnProperty.call(VEH0, k)) return;
+                if (Pwr.s !== 'on' && PWR_DRIVE.indexOf(k) >= 0) return;      // (switched off: nothing drives)
                 const x = m.v[k];
                 if (typeof VEH0[k] === 'number' && isFinite(Number(x))) Veh.v[k] = Number(x);
                 else if (typeof VEH0[k] === 'string' && typeof x === 'string' && x.length < 40) Veh.v[k] = x;
@@ -1383,11 +1385,55 @@ function stepAuto(dt) {
         d.erange = Math.round(d.soc * 0.55);
     }
 }
+/* ---------------- (1.41.0) START/STOP: the car switched on and off, down to its sleep ----------------
+   The car's own states (VehicleCondition: demo/preload.js sends them by name), in its order. Off: standing in P, drive
+   readiness ending (12), someone in the car (5), and PWR_SLEEP later parked (2): the displays dark, the engine and gearbox
+   units silent. On: (from the sleep someone in it first,) drive readiness starting (8), the engine cranked, then ready to
+   drive (10). Auto start-stop (rpm 0, still on) is none of it. AK Cluster Plus plays its ceremonies by these states. */
+const PWR_DRIVE = ['rpm', 'speed', 'stage', 'gear', 'pedal', 'throttle', 'torque', 'gLong', 'gLat'];
+const PWR_WAKE = 800, PWR_START = 1200, PWR_CRANK = 500, PWR_FLARE = 700, PWR_END = 1200, PWR_SLEEP = 30000;
+const Pwr = { s: 'on', at: 0, go: null, flare: false };          // go: 'on' / 'sleep', where it is on its way to
+if (Veh.mode === 'manual' && !(Veh.v.rpm > 300)) Veh.v.rpm = KINDS[kindNow()].idle;        // (left switched off last time: on again)
+function pwrTo(s) { Pwr.s = s; Pwr.at = Date.now(); vehSend(); toPages(vehMsg()); }
+const pwrIdle = () => { Veh.v.rpm = KINDS[kindNow()].idle; Veh.v.throttle = 3; };
+/** on at once (the automatic drive or a test asked for while off) */
+function pwrNow() { if (Pwr.s === 'on') return; Pwr.go = null; Pwr.flare = false; pwrIdle(); pwrTo('on'); }
+function pwrSet(to) {
+    const s = Pwr.s, up = s === 'on' || s === 'ignition' || s === 'starting';
+    if (to === 'on') {
+        if (s === 'on' || s === 'starting') return;
+        Pwr.go = 'on';
+        if (s === 'parked') pwrTo('living'); else pwrTo('starting');
+        return;
+    }
+    if (to !== 'off' && to !== 'sleep' && to !== 'ignition') return;
+    goEnd();
+    Veh.mode = 'manual'; Pwr.flare = false; Pwr.go = to === 'sleep' ? 'sleep' : null;
+    Object.assign(Veh.v, { rpm: 0, speed: 0, stage: 'P', gear: 0, pedal: 0, throttle: 0, torque: 0, gLong: 0, gLat: 0 });
+    Veh.extra.assist = 0;                                         // (the cruise control does not come back by itself)
+    if (to === 'ignition') pwrTo('ignition');
+    else if (up) pwrTo('ending');
+    else if (to === 'sleep') pwrTo('parked');
+    else if (s === 'parked') pwrTo('living');                     // (someone gets in)
+}
+function pwrStep(now) {
+    const t = now - Pwr.at, idle = KINDS[kindNow()].idle;
+    if (Pwr.s === 'on') {
+        if (Pwr.flare) { if (t > PWR_FLARE || Veh.v.speed > 0) { Pwr.flare = false; if (Veh.v.speed <= 0) Veh.v.rpm = idle; } else Veh.v.rpm = Math.round(idle * (1.45 - 0.45 * t / PWR_FLARE)); }
+    } else if (Pwr.s === 'starting') {
+        if (idle && t > PWR_CRANK) Veh.v.rpm = 220;
+        if (t >= PWR_START) { Pwr.go = null; pwrIdle(); Pwr.flare = idle > 0; pwrTo('on'); }
+    } else if (Pwr.s === 'ending') { if (t >= PWR_END) pwrTo('living'); }
+    else if (Pwr.s === 'living') {
+        if (Pwr.go === 'on') { if (t >= PWR_WAKE) pwrTo('starting'); }
+        else if (t >= (Pwr.go === 'sleep' ? 8000 : PWR_SLEEP)) { Pwr.go = null; pwrTo('parked'); }      // (8 s: the switch-off's own picture first)
+    }
+}
 /** what each app gets: the panel's values and what follows from them */
 function vehOut() {
     const v = Veh.v, P = v.tyreP, T = v.tyreT, kind = kindNow(), K = KINDS[kind];
     const o = Object.assign({}, v, {
-        engineOn: v.rpm > 300, boostTarget: Math.max(0, v.boostActual + 0.05), battMin: v.battTemp - 1, battMax: v.battTemp + 1,
+        pwr: Pwr.s, engineOn: v.rpm > 300, boostTarget: Math.max(0, v.boostActual + 0.05), battMin: v.battTemp - 1, battMax: v.battTemp + 1,
         indicator: Veh.extra.indicator, night: !!Veh.extra.night, vtype: kind, typeEngine: K.typeEngine,
         limit: Veh.extra.limit | 0, assist: Veh.extra.assist | 0,
         assistGap: Veh.extra.assistGap,
@@ -1468,7 +1514,7 @@ function knockNow() {
     const t = Date.now() - (Veh.knockAt || 0);
     return t < 1000 ? { retard: 3, flag: 1 } : t < 2000 ? { retard: 1.5, flag: 0 } : { retard: 0, flag: 0 };
 }
-const vehMsg = () => ({ t: 'veh', nav: Nav.info(), go: goNow(), sidecam: sideNow(), keys: Veh.keys, indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
+const vehMsg = () => ({ t: 'veh', pwr: Pwr.s, nav: Nav.info(), go: goNow(), sidecam: sideNow(), keys: Veh.keys, indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
     road: Object.assign({ drive: Drive.info(), route: Route.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps
@@ -1488,6 +1534,7 @@ const GO_ROLL = 1.2, GO_LEAD = 5, GO_GREEN = 6.2, GO_END = 11, GO_Z = 9;
 function goStart(kind) {
     goEnd();
     if (kind !== 'lead' && kind !== 'light') return;
+    if (Pwr.s !== 'on') pwrNow();
     Go = { kind, at: Date.now(), keep: { mode: Veh.mode, v: Object.assign({}, Veh.v), adas: Veh.extra.adas } };
     Veh.mode = 'manual';
     Object.assign(Veh.v, { stage: 'D', gear: 1, speed: 10, rpm: 1100, pedal: 0, gLong: 0, gLat: 0 });
@@ -1565,6 +1612,7 @@ setInterval(() => {
     const now = Date.now(), dt = Math.min(0.2, (now - vehLast) / 1000);
     vehLast = now;
     if (now - (readProfile.at || 0) > 1000) { readProfile.at = now; readProfile(); }
+    pwrStep(now);
     if (Veh.mode === 'auto') stepAuto(dt);
     goStep(now);
     Veh.world = demoAccWorld(ADAS.world(Veh.extra.adas, now), dt);

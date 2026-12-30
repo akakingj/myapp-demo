@@ -10,7 +10,7 @@
 <body class="studio">
 <main id="main">
   <!-- (1.40.0) MGU Studio's bar: how the page shows the car (presentation, driver's seat, set out), one display large, the settings -->
-  <div class="cap" id="viewbar"><div class="studio-brand">MGU Studio <span id="ver" class="dim"></span></div><div class="seg2 studio-modes" id="viewSeg" aria-label="화면 모드"></div><span class="sp"></span><select id="focusSelect" aria-label="단일 화면 확대" title="확인할 화면만 크게 표시 · 전체로 돌아가면 기존 표시 상태 복원"><option value="">확대 보기</option><option value="hud">HUD 확대</option><option value="stage">MGU 확대</option><option value="cluster">계기판 확대</option><option value="seat">운전석 확대</option></select><span id="accReadout" class="demo-acc-readout" hidden aria-live="polite"></span><span id="vbTools"></span><span id="conn" class="pill" aria-live="polite">연결 중</span><button id="studioSettings" type="button" aria-controls="panel" aria-expanded="false">설정</button></div>
+  <div class="cap" id="viewbar"><div class="studio-brand">MGU Studio <span id="ver" class="dim"></span></div><div class="seg2 studio-modes" id="viewSeg" aria-label="화면 모드"></div><span class="sp"></span><select id="focusSelect" aria-label="단일 화면 확대" title="확인할 화면만 크게 표시 · 전체로 돌아가면 기존 표시 상태 복원"><option value="">확대 보기</option><option value="hud">HUD 확대</option><option value="stage">MGU 확대</option><option value="cluster">계기판 확대</option><option value="seat">운전석 확대</option></select><span id="accReadout" class="demo-acc-readout" hidden aria-live="polite"></span><button id="pwrBtn" type="button" title="START/STOP: 시동 켜기 · 끄기 (끄고 30초 뒤 차량 슬립)">시동</button><span id="vbTools"></span><span id="conn" class="pill" aria-live="polite">연결 중</span><button id="studioSettings" type="button" aria-controls="panel" aria-expanded="false">설정</button></div>
   <!-- the car as it sits: the HUD and the centre display above, the cluster and the driver's seat below -->
   <div id="grid">
     <div id="studioRoad" aria-hidden="true"></div>
@@ -86,6 +86,7 @@
         <div class="pk-body"><div class="pk-grid"></div></div>
         <div class="pk-bar"><div class="pk-thumb"></div></div>
       </div>
+      <div id="sleepView" hidden>차량 슬립<small>START/STOP을 누르면 깨어납니다</small></div>
       <div id="overlay" hidden></div>
       <div id="toast" hidden></div>
     </div>
@@ -154,6 +155,7 @@
 <nav id="tabs" role="tablist" aria-label="설정 메뉴"><button data-tab="car" role="tab" type="button">주행</button><button data-tab="show" role="tab" type="button">화면</button><button data-tab="road" role="tab" type="button">시나리오</button><button data-tab="app" role="tab" type="button">앱</button><button data-tab="dev" role="tab" type="button">개발자</button></nav>
 <section data-tab="car"><h2>주행</h2>
 <div class="seg2" id="vehmode"><button data-v="auto">▶ 자동 주행</button><button data-v="manual">✋ 직접 조절</button><span id="phase" class="dim" style="align-self:center;font-size:11px"></span></div>
+<div class="lbl">시동 <span class="dim" id="pwrNote" style="font-size:11px"></span></div><div class="seg2" id="pwrSeg"></div>
 <div class="lbl">차량 종류 <span class="dim" id="kindNote" style="font-size:11px"></span></div><div class="seg2" id="kindSeg"></div>
 <div id="studioMMode" hidden><div class="lbl">M MODE</div><div class="seg2" id="mModeSeg"></div></div>
 <div class="lbl">핸들 열선</div><div class="seg2" id="wheelHeatSeg"></div>

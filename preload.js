@@ -97,6 +97,8 @@ process.on('message', (m) => {
             feed('de.bmw.infrastructure.VehicleInformation', 'DataPowerTrain2', { statusGearSelectionDrive: sel });
         }
     } catch (e) { /* an app without it */ }
+    // (1.41.0) the car's state goes at once when it changes
+    if (VEH.pwr !== pwrSent) { pwrSent = VEH.pwr; slowAt = 0; }
     try { if (Date.now() - slowAt >= 1000) { slowAt = Date.now(); slowSignals(feed, VEH); } } catch (e) { /* an app without them */ }
     try { adasSignals(feed, VEH.adas); } catch (e) { /* an app without them */ }
 });
@@ -302,6 +304,10 @@ function wrapFeed(mod) {
 /* The car's slower signals, as the car hands them over (raw values, as kit/runtime/car.js and AK Cluster Plus's
    src/car/vehicle.js read them), once a second from the panel: the cluster's time and trip computer, the outside
    temperature, the drive mode, the drive battery, the engine's kind (the selected gear: above, when it changes). (Apps on data.js have them from the panel already.) */
+// (1.41.0) the car's states by the demo's (demo/server.js: START/STOP), and those in which the engine and gearbox units answer
+const PWR_COND = { on: 'FAHREN', ignition: 'PRUEFEN_ANALYSE_DIAGNOSE', starting: 'FAHRBEREITSCHAFT_HERSTELLEN', ending: 'FAHRBEREITSCHAFT_BEENDEN', living: 'WOHNEN', parked: 'PARKEN_BN_IO' };
+const unitsOff = () => !!(VEH && VEH.pwr && ['on', 'ignition', 'starting'].indexOf(VEH.pwr) < 0);
+let pwrSent;
 let slowAt = 0, selSent = 0, selAt = 0;
 const SELECT = { P: 3, R: 2, N: 1 };
 /** The selected gear as DataPowerTrain2.statusGearSelectionDrive: N 1, R 2, P 3, D / S / M with gear n: 4 + n. */
@@ -313,9 +319,11 @@ const PHEV_MODES = { COMFORT: 'PHEV_HYBRID_STANDARD', SPORT: 'PHEV_SPORT_STANDAR
 const TANK_L = 59, ODO_KM = 12345, AVG_L100 = 8.4;
 function slowSignals(feed, v) {
     const num = (x) => typeof x === 'number' && isFinite(x);
-    // (1.34.0) the car's own state (VehicleCondition, both copies: kit/runtime/condition.js): ready to drive (FAHREN, 10)
-    // while the engine runs, else the ignition on (PRUEFEN_ANALYSE_DIAGNOSE, 7) - the demo car is never locked and left
-    const cond = { statusConditionVehicle: (num(v.rpm) && v.rpm > 0) || (num(v.speed) && v.speed > 0) ? 'FAHREN' : 'PRUEFEN_ANALYSE_DIAGNOSE' };
+    // (1.33.0, 1.41.0) the car's own state (VehicleCondition, both copies: kit/runtime/condition.js): ready to drive (FAHREN, 10)
+    // while it is switched on, an engine stopped by auto start-stop or a plug-in hybrid's electric drive too; the head
+    // unit's power mode with it (Lifecycle: going to sleep once parked)
+    const cond = { statusConditionVehicle: PWR_COND[v.pwr] || 'FAHREN' };
+    feed('de.bmw.infotainment.lifecycle.lifecycle.Lifecycle', 'powerStateDetailed', v.pwr === 'parked' ? 'SLEEPDELAY_MODE_USER_OFF' : 'FULL_ON_USER_ON');
     feed('de.bmw.infrastructure.VehicleCondition', 'VehicleCondition', cond);
     feed('de.bmw.infrastructure.VehicleCondition', 'vehicleConditionNoCrc', cond);
     // (1.34.0) the steering wheel heating (SteeringWheelClimate heatingState: its 'heating', AK Cluster's / Plus's light
@@ -548,9 +556,10 @@ function bdcReply(did) {
     return null;
 }
 /** (1.40.4) the gearbox unit (0x18): its oil temperature (6000, degrees + 40); its voltages are left to the engine unit's */
-const egsReply = (did) => { const t = fresh() ? VEH.gearbox : null; return did === 0x6000 && typeof t === 'number' ? [Math.max(0, Math.min(255, Math.round(t) + 40))] : null; };
+const egsReply = (did) => { if (unitsOff()) return null; const t = fresh() ? VEH.gearbox : null; return did === 0x6000 && typeof t === 'number' ? [Math.max(0, Math.min(255, Math.round(t) + 40))] : null; };
 const AMB_HPA = 1013;
 function dmeReply(did) {
+    if (unitsOff()) return null;
     const v = fresh() ? VEH : {}, on = (typeof v.rpm === 'number' ? v.rpm : 800) > 400;
     const bytes = (n, raw) => { raw = Math.max(0, Math.min(Math.pow(256, n) - 1, Math.round(raw))); const b = []; for (let i = n - 1; i >= 0; i--) b.push((raw >> (8 * i)) & 0xff); return b; };
     const is = (n) => typeof n === 'number' && isFinite(n), kpa = (bar) => 101 + bar * 100;

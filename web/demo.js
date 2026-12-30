@@ -548,6 +548,9 @@ function seg(box, items, onPick) {
 const segSync = (box, v) => box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(v)));
 function buildCar() {
   $('#vehmode').querySelectorAll('button').forEach((b) => { b.onclick = () => { send({ t: 'vehmode', mode: b.dataset.v }); }; });
+  // (1.41.0) START/STOP: the car switched on, the ignition alone, off (someone in it), asleep
+  seg($('#pwrSeg'), [['on', '시동 켬'], ['ignition', '점화만'], ['off', '시동 끔'], ['sleep', '차량 슬립']], (v) => send({ t: 'pwr', s: v }));
+  $('#pwrBtn').onclick = () => send({ t: 'pwr', s: Car.pwr === 'on' || Car.pwr === 'starting' ? 'off' : 'on' });
   seg($('#stageSeg'), STAGES.map((s) => [s, s]), (v) => manualSet({ stage: v, gear: /^[DSM]$/.test(v) ? Math.max(1, Car.v.gear || 1) : 0 }));
   seg($('#modeSeg'), MODES, (v) => manualSet({ driveMode: v }, true));
   seg($('#kindSeg'), KINDS, (v) => send({ t: 'vtype', v }));
@@ -648,7 +651,7 @@ function manualSet(v, keepAuto) {
   if (!Car.sendT) Car.sendT = setTimeout(go, Math.max(0, Car.sentAt + 33 - performance.now()));
 }
 Car.update = (m) => {
-  Car.mode = m.mode; Car.extra = m.extra || {};
+  Car.mode = m.mode; Car.extra = m.extra || {}; Car.pwr = m.pwr || 'on';
   Car.nav = m.nav || null; Car.world = m.adas || null;
   if (Car.tv !== !!m.tv) { Car.tv = !!m.tv; mapPicture(); }
   { const sc = m.sidecam || null; if (JSON.stringify(sc) !== JSON.stringify(Car.side || null)) { const was = !!Car.side; Car.side = sc; if (was !== !!sc) mapPicture(); } }
@@ -662,6 +665,12 @@ Car.update = (m) => {
 };
 function syncCar() {
   segSync($('#vehmode'), Car.mode);
+  { const p = Car.pwr || 'on', name = { on: '시동 켬', ignition: '점화만', starting: '시동 거는 중', ending: '시동 끄는 중', living: '시동 끔', parked: '차량 슬립' }[p];
+    segSync($('#pwrSeg'), p === 'parked' ? 'sleep' : p === 'living' || p === 'ending' ? 'off' : p === 'starting' ? 'on' : p);
+    $('#pwrNote').textContent = p === 'living' ? '사람이 차 안에 있음 · 30초 뒤 슬립' : p === 'starting' || p === 'ending' ? name : '';
+    $('#pwrBtn').textContent = name; $('#pwrBtn').dataset.p = p;
+    document.body.classList.toggle('pwr-off', p === 'ending' || p === 'living' || p === 'parked'); document.body.classList.toggle('pwr-sleep', p === 'parked');
+    $('#sleepView').hidden = p !== 'parked'; }
   $('#phase').textContent = Car.mode === 'auto' ? (PHASE_KO[Car.phase] || '') : '';
   segSync($('#stageSeg'), Car.v.stage); segSync($('#modeSeg'), Car.v.driveMode); segSync($('#wazeSeg'), Car.extra.waze);
   segSync($('#indSeg'), Car.extra.indicator || 'off'); segSync($('#nightSeg'), !!Car.extra.night); document.body.classList.toggle('scene-night', !!Car.extra.night);
@@ -1211,6 +1220,7 @@ $('#shotCluster').onclick = () => {
   g.fillStyle = '#000'; g.fillRect(0, 0, 1920, 720);
   ['#mock', '#map', '#strip', '#glPanel', '#mockTop', '#ovl'].forEach((s) => {
     const c = $(s);
+    if (getComputedStyle(c).visibility === 'hidden' && s !== '#map') return;      // (the car switched off)
     if (s === '#strip') { stripTo(g); return; }
     if (s === '#map') {      // (1.25.0) the map slot's picture: the demo's drawing, or ChairPlay's window
       if (c.style.display === 'none' || c.style.visibility === 'hidden') return;

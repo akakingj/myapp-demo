@@ -763,3 +763,15 @@ body.studio.presentation #grid.studio-only-seat #cockpit { max-height:560px; mar
   body.studio.presentation #main { min-height:620px; }
   body.studio #panel:not([hidden]) { top:8px; }
 }
+/* (1.41.0) the car switched off: the KOMBI's own picture and lights and the HUD dark, the apps' layers as they leave them;
+   asleep: the centre display, the cluster's backlight and the ambient light too */
+#mock, #mockTop, #strip, .chamber, #hudBox, .g20-night-ambient { transition: opacity .5s, visibility .5s; }
+body.pwr-off #mock, body.pwr-off #mockTop, body.pwr-off #strip, body.pwr-off .chamber > *, body.pwr-off #hudBox, body.pwr-off #cluster .turn, body.pwr-off #map { visibility: hidden !important; opacity: 0 !important; }
+body.pwr-sleep #cluster .lcd, body.pwr-sleep #glPanel, body.pwr-sleep #glMap, body.pwr-sleep #ovl, body.pwr-sleep .g20-night-ambient { visibility: hidden !important; opacity: 0 !important; }
+#sleepView { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1cqw; background: #000; color: #59636e; font-size: 2.2cqw; cursor: default; }
+#sleepView[hidden] { display: none; }
+#sleepView small { font-size: 1.4cqw; color: #434b54; }
+#pwrBtn { white-space: nowrap; }
+#pwrBtn::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #45d06f; }
+#pwrBtn[data-p="ignition"]::before, #pwrBtn[data-p="starting"]::before, #pwrBtn[data-p="ending"]::before { background: #ffb340; }
+#pwrBtn[data-p="living"]::before, #pwrBtn[data-p="parked"]::before { background: #6b7580; }

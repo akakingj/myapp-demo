@@ -247,16 +247,16 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
     brake.style.filter = `brightness(${1 - 0.35 * b})`;
     pedalOut.textContent = '가속 ' + Math.round(p) + '%' + (b > 0.05 ? ' · 브레이크' : '') + (car.mode === 'auto' ? ' · 자동 주행' : '');
     // the console: the gear lit, the drive mode's light, the engine (running: START/STOP lit), the parking brake (in P)
-    const st = String(v.stage || 'P'), mode = String(v.driveMode || 'COMFORT'), on = (Number(v.rpm) || 0) > 300;
+    const st = String(v.stage || 'P'), mode = String(v.driveMode || 'COMFORT'), on = (Number(v.rpm) || 0) > 300, pwr = car.pwr || 'on';
     ctlCard.querySelectorAll('.ck-g').forEach((g) => g.classList.toggle('on', g.dataset.g === st || (g.dataset.g === 'S' && (st === 'S' || st === 'M')) || (/[-+]/.test(g.dataset.g) && st === 'M')));
     ctlCard.querySelector('.ck-pbtn').classList.toggle('on', st === 'P');
     ctlCard.querySelectorAll('.ck-mode').forEach((m) => m.classList.toggle('on', m.dataset.btn === mode || (m.dataset.btn === 'SPORT' && mode === 'SPORT+')));
-    ctlCard.querySelector('.ck-start').classList.toggle('on', on);
+    ctlCard.querySelector('.ck-start').classList.toggle('on', pwr === 'on' || pwr === 'starting' || pwr === 'ignition');
     ctlCard.querySelector('.ck-epb').classList.toggle('on', !!((car.extra && car.extra.tt) || {}).park);
     const tt = (car.extra && car.extra.tt) || {};
     ctlCard.querySelector('.ck-hold').classList.toggle('on', !!tt.autoH);
     ctlCard.querySelector('[data-btn="dsc"]').classList.toggle('on', !!tt.dscOff);
-    gearOut.textContent = '기어 ' + (/^[DSM]$/.test(st) ? st + (v.gear || '') : st) + ' · ' + (mode === 'SPORT+' ? 'SPORT+' : mode) + (on ? '' : car.kind === 'phev' ? ' · 엔진 정지 (전기)' : ' · 시동 꺼짐');
+    gearOut.textContent = '기어 ' + (/^[DSM]$/.test(st) ? st + (v.gear || '') : st) + ' · ' + (mode === 'SPORT+' ? 'SPORT+' : mode) + ({ ignition: ' · 점화만', starting: ' · 시동 거는 중', ending: ' · 시동 끄는 중', living: ' · 시동 꺼짐', parked: ' · 차량 슬립' }[pwr] || (on ? '' : car.kind === 'phev' ? ' · 엔진 정지 (전기)' : ' · 엔진 정지'));
   }
 
   /* ---------------- what the controller did (from here, the keys or the mouse wheel over the screen) ---------------- */
@@ -465,7 +465,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
     });
     // the buttons: HOME and BACK the controller's; the drive modes (SPORT again: SPORT+); START/STOP the engine;
     // AUTO H a light only; the rest are there to look at
-    const TIP = { home: 'HOME: 홈 (앱 목록), H 키', back: 'BACK: 뒤로, Backspace 키', start: 'START/STOP: 시동 켜기 · 끄기 (직접 조절로 바뀜)', SPORT: 'SPORT (한 번 더: SPORT+)', COMFORT: 'COMFORT', 'ECO PRO': 'ECO PRO',
+    const TIP = { home: 'HOME: 홈 (앱 목록), H 키', back: 'BACK: 뒤로, Backspace 키', start: 'START/STOP: 시동 켜기 · 끄기 (끄고 30초 뒤 차량 슬립)', SPORT: 'SPORT (한 번 더: SPORT+)', COMFORT: 'COMFORT', 'ECO PRO': 'ECO PRO',
       autoh: 'AUTO H: 계기판에 표시', dsc: 'DSC OFF: 계기판에 표시', epb: '주차 브레이크: 누르면 걸림, 다시 누르면 풀림 (계기판에 표시)' };
     ctlCard.querySelectorAll('.ck-btn').forEach((b) => {
       const name = b.dataset.btn;
@@ -474,7 +474,7 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
         if (name === 'home') ctl.home();
         else if (name === 'back') ctl.back();
         else if (name === 'SPORT' || name === 'COMFORT' || name === 'ECO PRO') { const m = name === 'SPORT' && car.v.driveMode === 'SPORT' ? 'SPORT+' : name; manualSet({ driveMode: m }, true); btn(name, m); }
-        else if (name === 'start') { const was = (Number(car.v.rpm) || 0) > 300; engine(); btn(name, was ? '시동 끔' : '시동 켬'); }
+        else if (name === 'start') { const was = car.pwr === 'on' || car.pwr === 'starting'; engine(); btn(name, was ? '시동 끔' : '시동 켬'); }
         else if (name === 'autoh' || name === 'dsc' || name === 'epb') {
           // (AUTO H, DSC OFF, the parking brake: their lights on the cluster; pressed again, off)
           const k = { autoh: 'autoH', dsc: 'dscOff', epb: 'park' }[name], was = !!((car.extra && car.extra.tt) || {})[k];
@@ -515,10 +515,9 @@ export function makeCockpit({ $, el, ctl, manualSet, send, car, bindBc }) {
       if (k === '-' || k === '+') gearTo('M', gr + (k === '+' ? 1 : -1)); else gearTo(k);
     }));
   }
-  /** START/STOP: running, the engine stops (standing, in P); stopped, it starts (idling) */
+  /** START/STOP: on, the car is switched off (standing, in P, asleep after a while); off or asleep, it starts (demo/server.js) */
   function engine() {
-    if ((Number(car.v.rpm) || 0) > 300) manualSet({ rpm: 0, speed: 0, stage: 'P', gear: 0, pedal: 0, throttle: 0, torque: 0, gLong: 0 });
-    else manualSet({ rpm: 750, throttle: 3 });
+    send({ t: 'pwr', s: car.pwr === 'on' || car.pwr === 'starting' ? 'off' : 'on' });
   }
   return { veh, turn, press, tilt, btn };
 }
