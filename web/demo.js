@@ -769,40 +769,44 @@ const Cluster = (() => {
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
     const vs = sh(gl.VERTEX_SHADER, VS);
-    const progs = {}, tex = new Map();       // tex: 'app/key' -> { t, rev }
+    const progs = {}, tex = new Map();       // tex: 'app/key' -> { t, of: the picture (px) it holds }
     // (1.25.4) a clear 1x1 texture for each sampler a layer leaves unbound or whose picture has not come yet - else the
     // sampler reads what the layer before bound on its unit, and that layer's picture shows through this one's
     const blank = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, blank); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     const program = (id) => {
-      if (progs[id]) return progs[id];
-      const src = id === IMG_FS ? IMG_SRC : FS[id];
+      // (1.42.1) an app started again numbers its shaders anew (demo/preload.js fsIds): the same id with another source is
+      // made again, the old program let go
+      const src = id === IMG_FS ? IMG_SRC : FS[id], old = progs[id];
+      if (old && old.src === src) return old;
       if (!src) return { bad: true };
+      if (old && old.p) gl.deleteProgram(old.p);
       const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, src)); gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { errors.add('link: ' + gl.getProgramInfoLog(p)); return (progs[id] = { bad: true }); }
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { errors.add('link: ' + gl.getProgramInfoLog(p)); return (progs[id] = { bad: true, src }); }
       const smp = [];      // its samplers, each given a texture at every draw
       for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
         const u = gl.getActiveUniform(p, i);
         if (u && u.type === gl.SAMPLER_2D && u.size === 1) smp.push({ n: u.name.replace(/\[0\]$/, ''), l: gl.getUniformLocation(p, u.name) });
       }
-      return (progs[id] = { p, aloc: gl.getAttribLocation(p, 'a_position'), locs: {}, smp, mvp: gl.getUniformLocation(p, 'u_mvp'), time: gl.getUniformLocation(p, 'u_time') });
+      return (progs[id] = { src, p, aloc: gl.getAttribLocation(p, 'a_position'), locs: {}, smp, mvp: gl.getUniformLocation(p, 'u_mvp'), time: gl.getUniformLocation(p, 'u_time') });
     };
     const loc = (pr, n, arr) => { const k = n + (arr ? '[]' : ''); if (!(k in pr.locs)) pr.locs[k] = gl.getUniformLocation(pr.p, arr ? n + '[0]' : n) || gl.getUniformLocation(pr.p, n); return pr.locs[k]; };
-    /** the asset's texture, uploaded again when its pixels changed */
+    /** the asset's texture, uploaded again when its pixels came anew ((1.42.1) not by their rev: an app started again counts
+     *  it from 0 too) */
     function texture(key, a) {
       const p = px.get(key);
       if (!p) return null;
       let e = tex.get(key);
-      if (e && e.rev === p.rev) return e.t;
-      if (!e) { e = { t: gl.createTexture(), rev: -1 }; tex.set(key, e); }
+      if (e && e.of === p) return e.t;
+      if (!e) { e = { t: gl.createTexture(), of: null }; tex.set(key, e); }
       gl.bindTexture(gl.TEXTURE_2D, e.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       const fmt = a.fmt === 'r8' ? gl.LUMINANCE : gl.RGBA;
       if (a.fmt === 'r8' || a.fmt === 'rgba8') gl.texImage2D(gl.TEXTURE_2D, 0, fmt, a.w, a.h, 0, fmt, gl.UNSIGNED_BYTE, p.data);
       const f = a.smp === 'bilinear' ? gl.LINEAR : gl.NEAREST;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      e.rev = p.rev;
+      e.of = p;
       return e.t;
     }
     return {
@@ -845,16 +849,16 @@ const Cluster = (() => {
   const R = { panel: renderer($('#glPanel')), map: renderer($('#glMap')) };
   const hudGl = document.createElement('canvas'); hudGl.width = 800; hudGl.height = 480;
   R.hud = renderer(hudGl);
-  const imgCache = new Map();          // 'app/key' -> { rev, cv }
+  const imgCache = new Map();          // 'app/key' -> { of, cv }
   function imageOf(key, L) {
     const p = px.get(key);
     if (!p || !L.iw || !L.ih || p.data.length < L.iw * L.ih * 4) return null;
     let e = imgCache.get(key);
-    if (e && e.rev === p.rev) return e.cv;
-    if (!e) { e = { cv: document.createElement('canvas'), rev: -1 }; imgCache.set(key, e); }
+    if (e && e.of === p) return e.cv;
+    if (!e) { e = { cv: document.createElement('canvas'), of: null }; imgCache.set(key, e); }
     e.cv.width = L.iw; e.cv.height = L.ih;
     e.cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(p.data.buffer, p.data.byteOffset, L.iw * L.ih * 4), L.iw, L.ih), 0, 0);
-    e.rev = p.rev;
+    e.of = p;
     return e.cv;
   }
   let dirty = true, timeUsed = false;
