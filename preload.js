@@ -100,6 +100,7 @@ process.on('message', (m) => {
     // (1.41.0) the car's state goes at once when it changes
     if (VEH.pwr !== pwrSent) { pwrSent = VEH.pwr; slowAt = 0; }
     try { if (Date.now() - slowAt >= 1000) { slowAt = Date.now(); slowSignals(feed, VEH); } } catch (e) { /* an app without them */ }
+    try { songSignals(feed, VEH.song); } catch (e) { /* an app without it */ }
     try { adasSignals(feed, VEH.adas); } catch (e) { /* an app without them */ }
 });
 /* ---------------- (1.31.0) the turn signal lamp, flash by flash ----------------
@@ -304,6 +305,31 @@ function wrapFeed(mod) {
 /* The car's slower signals, as the car hands them over (raw values, as kit/runtime/car.js and AK Cluster Plus's
    src/car/vehicle.js read them), once a second from the panel: the cluster's time and trip computer, the outside
    temperature, the drive mode, the drive battery, the engine's kind (the selected gear: above, when it changes). (Apps on data.js have them from the panel already.) */
+/* ---------------- (1.42.0) the song playing on the front screen ----------------
+   As the head unit says it (HmiMediaState, its instance HMI_CID: AK Cluster Plus's src/car/vehicle.js and cover.js, AK
+   Cluster New's hud.js): the two tagged lines, the three rows, the main menu's lines, the time once a second (seconds),
+   the cover's bytes. Again now and then, for an app that listens late. */
+const SONG_IF = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';
+let songKey, songMeta = 0, songTick = 0, songArt = 0;
+const covers = {};
+function coverOf(n) {
+    if (covers[n] === undefined) { try { covers[n] = fs.readFileSync(path.join(__dirname, 'web', 'assets', 'demo-cover-' + (n | 0) + '.png')); } catch (e) { covers[n] = null; } }
+    return covers[n];
+}
+function songSignals(feed, s) {
+    const now = Date.now(), key = s ? s.n + s.title : '';
+    if (key !== songKey) { songKey = key; songMeta = songTick = songArt = 0; }
+    const id = s ? s.n : 0;
+    if (now - songMeta >= 3000) {
+        songMeta = now;
+        feed(SONG_IF, 'mainMenuMetadata', { sink: 'FRONT', trackId: id, firstLineText: s ? s.artist : '', secondLineText: s ? s.album : '', thirdLineText: s ? s.title : '' });
+        feed(SONG_IF, 'playerMetadata', { sink: 'FRONT', trackId: id, firstLineText: s ? s.title : '', firstLineType: 'TITLE', secondLineText: s ? s.artist : '', secondLineType: 'ARTIST',
+            threeRowText: s ? [s.artist, s.album, s.title].join('\n') : '' });
+    }
+    if (now - songTick >= 1000) { songTick = now; feed(SONG_IF, 'trackProgress', { sink: 'FRONT', trackId: id, hasProgress: !!s, elapsed: s ? s.elapsed : 0, total: s ? s.total : 0 }); }
+    const b = s && now - songArt >= 5000 ? coverOf(s.n) : null;
+    if (b) { songArt = now; feed(SONG_IF, 'coverArt', { sink: 'FRONT', trackId: id, coverArtId: id, offset: 0, totalSize: b.length, coverArt: Buffer.from(b) }); }
+}
 // (1.41.0) the car's states by the demo's (demo/server.js: START/STOP), and those in which the engine and gearbox units answer
 const PWR_COND = { on: 'FAHREN', ignition: 'PRUEFEN_ANALYSE_DIAGNOSE', starting: 'FAHRBEREITSCHAFT_HERSTELLEN', ending: 'FAHRBEREITSCHAFT_BEENDEN', living: 'WOHNEN', parked: 'PARKEN_BN_IO' };
 const unitsOff = () => !!(VEH && VEH.pwr && ['on', 'ignition', 'starting'].indexOf(VEH.pwr) < 0);
@@ -488,6 +514,21 @@ function demoRender(mod) {
 const fsIds = new Map();
 const sentRev = new Map();
 let lastJson = '';
+/** (1.42.0) the renderer's word that a layer is on the cluster ('shown', once its pictures are there; 'hidden'): AK Cluster
+ *  Plus shows the figures of ID6, ID8, Apex, Vetro and Notte once their ground's is, else only after 4 s */
+function layerStates() {
+    clients.forEach((c) => {
+        if (c.closed) return;
+        c.layers.forEach((l, ref) => {
+            if (l.kind === 'asset') return;
+            const o = l.opts, vis = o.visible !== false && o.visible !== 0;
+            const st = !vis ? 'hidden' : Object.keys(l.binds || {}).every((k) => { const a = c.layers.get(l.binds[k].asset); return a && a.image && a.have; }) ? 'shown' : null;
+            if (!st || st === (l._demoSt || 'hidden')) return;
+            l._demoSt = st;
+            try { c.emit('layer', ref, st, ''); } catch (e) { /* the app's own */ }
+        });
+    });
+}
 function snapshot() {
     if (!clients.length) return;
     const fsNew = {};
@@ -539,7 +580,7 @@ function snapshot() {
     lastJson = j;
     send(msg);
 }
-setInterval(snapshot, 33).unref();
+setInterval(() => { snapshot(); try { layerStates(); } catch (e) { /* never the app's trouble */ } }, 33).unref();
 
 /* ---------------- the engine unit (AK Cluster Plus, Redline, AK HUD Info) ---------------- */
 // (their readings the bus does not carry are asked of the engine unit, UDS 22, through the kit's read-only link:

@@ -550,6 +550,9 @@ function buildCar() {
   $('#vehmode').querySelectorAll('button').forEach((b) => { b.onclick = () => { send({ t: 'vehmode', mode: b.dataset.v }); }; });
   // (1.41.0) START/STOP: the car switched on, the ignition alone, off (someone in it), asleep
   seg($('#pwrSeg'), [['on', '시동 켬'], ['ignition', '점화만'], ['off', '시동 끔'], ['sleep', '차량 슬립']], (v) => send({ t: 'pwr', s: v }));
+  // (1.42.0) the song on the front screen (made up, no sound): what the head unit tells the apps
+  seg($('#musicSeg'), [['play', '재생'], ['pause', '일시정지'], ['off', '없음']], (v) => send({ t: 'music', op: v }));
+  $('#musicPrev').onclick = () => send({ t: 'music', op: 'prev' }); $('#musicNext').onclick = () => send({ t: 'music', op: 'next' });
   $('#pwrBtn').onclick = () => send({ t: 'pwr', s: Car.pwr === 'on' || Car.pwr === 'starting' ? 'off' : 'on' });
   seg($('#stageSeg'), STAGES.map((s) => [s, s]), (v) => manualSet({ stage: v, gear: /^[DSM]$/.test(v) ? Math.max(1, Car.v.gear || 1) : 0 }));
   seg($('#modeSeg'), MODES, (v) => manualSet({ driveMode: v }, true));
@@ -651,7 +654,7 @@ function manualSet(v, keepAuto) {
   if (!Car.sendT) Car.sendT = setTimeout(go, Math.max(0, Car.sentAt + 33 - performance.now()));
 }
 Car.update = (m) => {
-  Car.mode = m.mode; Car.extra = m.extra || {}; Car.pwr = m.pwr || 'on';
+  Car.mode = m.mode; Car.extra = m.extra || {}; Car.pwr = m.pwr || 'on'; Car.music = m.music || null;
   Car.nav = m.nav || null; Car.world = m.adas || null;
   if (Car.tv !== !!m.tv) { Car.tv = !!m.tv; mapPicture(); }
   { const sc = m.sidecam || null; if (JSON.stringify(sc) !== JSON.stringify(Car.side || null)) { const was = !!Car.side; Car.side = sc; if (was !== !!sc) mapPicture(); } }
@@ -665,6 +668,9 @@ Car.update = (m) => {
 };
 function syncCar() {
   segSync($('#vehmode'), Car.mode);
+  { const s = Car.music, t = (x) => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
+    segSync($('#musicSeg'), !s ? 'off' : s.play ? 'play' : 'pause');
+    $('#musicNote').textContent = s ? s.title + ' · ' + s.artist + ' · ' + t(s.elapsed) + ' / ' + t(s.total) + ' (지어낸 곡, 소리 없음)' : ''; }
   { const p = Car.pwr || 'on', name = { on: '시동 켬', ignition: '점화만', starting: '시동 거는 중', ending: '시동 끄는 중', living: '시동 끔', parked: '차량 슬립' }[p];
     segSync($('#pwrSeg'), p === 'parked' ? 'sleep' : p === 'living' || p === 'ending' ? 'off' : p === 'starting' ? 'on' : p);
     $('#pwrNote').textContent = p === 'living' ? '사람이 차 안에 있음 · 30초 뒤 슬립' : p === 'starting' || p === 'ending' ? name : '';

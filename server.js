@@ -39,7 +39,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.41.0';
+const DEMO_VERSION = '1.42.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -831,6 +831,7 @@ function onPage(ws, m) {
         Veh.auto = { phase: 'limit', t: 0, hit: 0, hold: 0 };
         appLog('info', 'demo: rev limiter (' + K.limiter + ' rpm, gear ' + g + ')'); toPages(vehMsg()); break;
     }
+    case 'music': Music.cmd(m.op); toPages(vehMsg()); break;
     case 'pwr': pwrSet(m.s); break;
     case 'vehmode': goEnd(); if (m.mode !== 'manual' && Pwr.s !== 'on') pwrNow(); Veh.mode = m.mode === 'manual' ? 'manual' : 'auto'; if (Veh.mode === 'auto') Veh.auto = { phase: 'idle', t: 0 }; toPages(vehMsg()); break;
     case 'vehset':
@@ -1429,11 +1430,41 @@ function pwrStep(now) {
         else if (t >= (Pwr.go === 'sleep' ? 8000 : PWR_SLEEP)) { Pwr.go = null; pwrTo('parked'); }      // (8 s: the switch-off's own picture first)
     }
 }
+/* ---------------- (1.42.0) the song playing on the front screen ----------------
+   Made-up songs (nobody's music: their names, artists and covers are the demo's own, web/assets/demo-cover-<n>.png); no
+   sound, only what the head unit says of it. demo/preload.js sends it as HmiMediaState, the cover too. */
+const SONGS = [{ title: '밤의 고속도로', artist: '데모 밴드', album: '첫 번째 드라이브', total: 214 },
+    { title: 'Slow Circles', artist: 'Studio Demo Trio', album: 'Test Pressing', total: 187 },
+    { title: '비 오는 날 창밖으로 천천히 흘러가는 도시의 불빛들', artist: '긴 제목 시험단', album: '긴 이름의 앨범', total: 263 }];
+const Music = (() => {
+    const st = Object.assign({ on: true, play: true, i: 0, at: 0 }, Veh.extra.music && typeof Veh.extra.music === 'object' ? Veh.extra.music : {});
+    if (!SONGS[st.i]) st.i = 0;
+    let last = Date.now();
+    st.at = 0;
+    const keep = () => { Veh.extra.music = { on: !!st.on, play: !!st.play, i: st.i }; };
+    const go = (d) => { st.i = (st.i + d + SONGS.length) % SONGS.length; st.at = 0; };
+    keep();
+    return {
+        /** { n (its cover's number), title, artist, album, total, elapsed (s), play }, or null: none */
+        now() {
+            const t = Date.now(), dt = Math.min(1, (t - last) / 1000); last = t;
+            if (!st.on) return null;
+            if (st.play && Pwr.s !== 'parked') st.at += dt;
+            if (st.at >= SONGS[st.i].total) { go(1); keep(); }
+            return Object.assign({ n: st.i + 1, elapsed: Math.floor(st.at), play: !!st.play }, SONGS[st.i]);
+        },
+        cmd(op) {
+            if (op === 'play') { st.on = true; st.play = true; } else if (op === 'pause') { st.on = true; st.play = false; } else if (op === 'off') st.on = false;
+            else if (op === 'next' || op === 'prev') { st.on = true; go(op === 'next' ? 1 : -1); } else return;
+            keep();
+        },
+    };
+})();
 /** what each app gets: the panel's values and what follows from them */
 function vehOut() {
     const v = Veh.v, P = v.tyreP, T = v.tyreT, kind = kindNow(), K = KINDS[kind];
     const o = Object.assign({}, v, {
-        pwr: Pwr.s, engineOn: v.rpm > 300, boostTarget: Math.max(0, v.boostActual + 0.05), battMin: v.battTemp - 1, battMax: v.battTemp + 1,
+        pwr: Pwr.s, song: Pwr.s === 'parked' ? null : Music.now(), engineOn: v.rpm > 300, boostTarget: Math.max(0, v.boostActual + 0.05), battMin: v.battTemp - 1, battMax: v.battTemp + 1,
         indicator: Veh.extra.indicator, night: !!Veh.extra.night, vtype: kind, typeEngine: K.typeEngine,
         limit: Veh.extra.limit | 0, assist: Veh.extra.assist | 0,
         assistGap: Veh.extra.assistGap,
@@ -1514,7 +1545,7 @@ function knockNow() {
     const t = Date.now() - (Veh.knockAt || 0);
     return t < 1000 ? { retard: 3, flag: 1 } : t < 2000 ? { retard: 1.5, flag: 0 } : { retard: 0, flag: 0 };
 }
-const vehMsg = () => ({ t: 'veh', pwr: Pwr.s, nav: Nav.info(), go: goNow(), sidecam: sideNow(), keys: Veh.keys, indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
+const vehMsg = () => ({ t: 'veh', pwr: Pwr.s, music: Music.now(), nav: Nav.info(), go: goNow(), sidecam: sideNow(), keys: Veh.keys, indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
     road: Object.assign({ drive: Drive.info(), route: Route.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps
