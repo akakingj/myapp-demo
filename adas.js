@@ -19,7 +19,7 @@
  *             hands off the wheel; red: its second, or the lines lost)
  *   world(state, now) -> { objs: [{ id, type, lat, z, y, move, tube, cut }], light, arrow, lead, lanes }  what the camera
  *     says now: y the camera's own place to the side (m, + left of our car: on the bend, and as our car changes lanes);
- *     lanes { mode, c (1/m, + left), p (m our car is left of its first lane's middle), bounds [y + left], kinds, n (the
+ *     lanes { mode, c (1/m, + left), p (m our car is left of its first lane's middle), bounds [y + left], kinds, yellow, n (the
  *     lane changes so far), dir (the last one's) } or null
  *
  * The lanes: 3.5 m wide, ours in the middle (tube ego, |lat| <= 1.75), the next ones left / right, the ones past them
@@ -143,9 +143,10 @@ function lanesAt(mode, ms) {
         dir = n ? ((x >= 0.5 ? left : !left) ? 'left' : 'right') : null;
     }
     // the boundaries from our car (m, + left): the five lanes' six lines, our car p left of the first lane's middle
-    const bounds = [], kinds = [];
-    for (let i = -3; i <= 2; i++) { bounds.push(Math.round(((i + 0.5) * LANE - p) * 100) / 100); kinds.push(i === -3 || i === 2 ? 'SOLID' : 'DASHED'); }
-    return { mode, c, p, bounds, kinds, n, dir, width: LANE };
+    // (1.43.0) as a Korean road: the yellow centre line left of the next lane, a white edge line right of the other, the curb
+    const bounds = [], kinds = [], yellow = [];
+    for (let i = -3; i <= 2; i++) { bounds.push(Math.round(((i + 0.5) * LANE - p) * 100) / 100); kinds.push(i === -3 ? 'CURB' : i === -2 || i === 2 || i === 1 ? 'SOLID' : 'DASHED'); yellow.push(i === 1); }
+    return { mode, c, p, bounds, kinds, yellow, n, dir, width: LANE };
 }
 /** The camera's place to the side of a road user (m, + left of our car): the bend's c z^2 / 2 and our car's p. */
 const camY = (L, lat, z) => Math.round((-lat - (L ? L.p : 0) + (L ? L.c * Math.max(0, z) * Math.max(0, z) / 2 : 0)) * 100) / 100;

@@ -101,6 +101,7 @@ process.on('message', (m) => {
     if (VEH.pwr !== pwrSent) { pwrSent = VEH.pwr; slowAt = 0; }
     try { if (Date.now() - slowAt >= 1000) { slowAt = Date.now(); slowSignals(feed, VEH); } } catch (e) { /* an app without them */ }
     try { songSignals(feed, VEH.song); } catch (e) { /* an app without it */ }
+    try { parkSignals(feed, VEH.park); } catch (e) { /* an app without them */ }
     try { adasSignals(feed, VEH.adas); } catch (e) { /* an app without them */ }
 });
 /* ---------------- (1.31.0) the turn signal lamp, flash by flash ----------------
@@ -141,7 +142,7 @@ function laneSignals(feed, L) {
     fire(LANE_IF, 'LaneBoundaries', {
         laneRecognitionFront: { widthEgoLane: L.width },
         laneBoundaryFront: L.bounds.map((y) => ({ existenceProbability: 0.95, pointSegment1: { y }, horizontalCurvatureSegment1: L.c, curvatureChangeSegment1: 0, headingAngleSegment1: 0, viewRange: 80 })),
-        laneBoundaryPropertiesFront: L.kinds.map((type) => ({ typeInfo: { type } })),
+        laneBoundaryPropertiesFront: L.kinds.map((type, i) => ({ typeInfo: { type }, color: L.yellow && L.yellow[i] ? 2 : 1 })),      // (1.43.0: yellow 2, the centre line)
     }, feed);
     if (laneN !== null && L.n > laneN && L.dir) fire(LANE_IF, 'LaneChange', { laneChange: L.dir === 'left' ? 1 : 2 }, feed);
     laneN = L.n;
@@ -153,6 +154,18 @@ const TUBE = { ego: 'OBJECT_IN_EGO_LANE', left: 'OBJECT_IN_NEXT_LANE_LEFT', righ
 const CUT = { in_left: 'CUTTING_IN_FROM_LEFT', in_right: 'CUTTING_IN_FROM_RIGHT', out_left: 'CUTTING_OUT_TO_THE_LEFT', out_right: 'CUTTING_OUT_TO_THE_RIGHT' };
 const COLOUR = { red: 0, green: 2, yellow: 3 };
 let adasWas = false;
+/* (1.43.0) the park distance sensors, in reverse (demo/server.js parkStep): 8 at each end, the left half's from its corner to
+   the middle, then the right half's; cm, 253 nothing in range. Ten times a second as the car's; out of reverse once 255 */
+const PDC_IF = 'de.bmw.dass.ParkDistanceInformation';
+let pdcAt = 0, pdcWas = false;
+function parkSignals(feed, p) {
+    if (!p && !pdcWas) return;
+    if (p && Date.now() - pdcAt < 100) return;
+    pdcAt = Date.now(); pdcWas = !!p;
+    const none = [255, 255, 255, 255, 255, 255, 255, 255];
+    fire(PDC_IF, 'RearDistanceNotificationPDC2', p ? p.rear : none, feed);
+    fire(PDC_IF, 'FrontDistanceNotificationPDC2', p ? p.front : none, feed);
+}
 function adasSignals(feed, w) {
     try { laneSignals(feed, w && w.lanes); } catch (e) { /* an app without them */ }
     const on = !!(w && Array.isArray(w.objs) && (w.objs.length || w.light !== 'none'));
@@ -166,7 +179,7 @@ function adasSignals(feed, w) {
     const c = on ? COLOUR[w.light] : undefined;
     // ((1.17.0) the public list's light drive: a light with no distance of its own, x 255 - AK HUD Info takes the list's)
     fire(TL_IF, 'RecognitionTrafficLightCamera', c === undefined ? { trafficLightID: 63, trafficLightColor: 15, trafficLightArrow: 0, trafficLightStatus: 0 }
-        : { trafficLightID: 4, trafficLightColor: c, trafficLightArrow: w.arrow ? 1 : 0, trafficLightStatus: 0, trafficLightPositionX: w.lightNoX ? 255 : 60, trafficLightPositionY: 150, trafficLightPositionZ: 45, qualityRecognitionTrafficLight: 6 });
+        : { trafficLightID: w.lightId || 4, trafficLightColor: c, trafficLightArrow: w.arrow ? 1 : 0, trafficLightStatus: 0, trafficLightPositionX: w.lightNoX ? 255 : typeof w.lightX === 'number' ? w.lightX : 60, trafficLightPositionY: 150, trafficLightPositionZ: 45, qualityRecognitionTrafficLight: 6 });
     // (1.39.0) with its gap, as the radar's: 0.0625 m steps, 2 m less than the camera's place of it (the apps' lead.js, adas_gap.js)
     const lead = on && w.lead ? w.objs.find((o) => o.id === w.lead) : null;
     feed(GAP_IF, 'DataFrontVehicle', { qualifierEventDataFunctionFrontVehicle: 1, frontVehicleObjectID: lead ? lead.id : 255, frontVehicleGapX: lead ? Math.max(1, Math.round((lead.z - 2) / 0.0625)) : 0 });
@@ -196,7 +209,7 @@ const LIGHT_IF = 'de.bmw.infotainment.misc.ComfortFunctionIuK';
 // (1.33.0) AK Blind Spot's camera unit (its process only): the two services it asks for a side camera
 const BLIND = process.argv.some((a) => /akakingj_cluster_blindspot/.test(a));
 const ICAM_IF = 'de.bmw.infotainment.video.cameraproxy.ICAM2Proxy', XVIEW_IF = 'de.bmw.dass.XView3D';
-const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, LANE_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF, LIGHT_IF].concat(BLIND ? [ICAM_IF, XVIEW_IF] : []);
+const EVENT_IFACES = [OBJ_IF, TL_IF, GAP_IF, LANE_IF, 'de.bmw.dass.TrafficSignRecognition', CAM_IF, POS_IF, LIGHT_IF, PDC_IF].concat(BLIND ? [ICAM_IF, XVIEW_IF] : []);
 
 const BUS = {};
 const wrappedSignals = new WeakMap();
@@ -496,13 +509,6 @@ function demoRender(mod) {
             const ok = super.host(ref, opts, ...a);
             if (ok && APP_ID === 'idv7lol' && typeof ref === 'string') setImmediate(() => { if (!this.closed) this.emit('hosting', opts.target, { into: ref, target: opts.target, state: 'live' }); });
             return ok;
-        }
-        // (1.37.0) the page draws no ETC2 pictures (AK Cluster Store's animations): refused as a renderer without them does,
-        // and the app sends the picture again as RGBA
-        bind(ref, ...a) {
-            const r = super.bind(ref, ...a), asset = this.layers.get(a[1]);
-            if (asset && asset.kind === 'asset' && /^etc2/.test(asset.opts.format || '')) setImmediate(() => { if (!this.closed && this.layers.has(ref)) this.emit('layer', ref, 'error', asset.opts.format + ' texture: not drawn by the MGU demo'); });
-            return r;
         }
         pixels(ref, rects, px) { const ok = super.pixels(ref, rects, px); if (ok) this._rev.set(ref, (this._rev.get(ref) || 0) + 1); return ok; }
     }

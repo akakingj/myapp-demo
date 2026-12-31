@@ -39,7 +39,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.42.1';
+const DEMO_VERSION = '1.43.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -878,6 +878,7 @@ function onPage(ws, m) {
         break;
     // (1.39.0) AK Cluster on the cluster at its ADAS page (its ADAS look is hidden since 0.129.0)
     case 'adasView': adasPage(); break;
+    case 'adasApp': adasApp(); break;
     // (1.39.0) AK HUD Info's departure alerts tried: the car ahead moves off, the light turns green
     case 'goTest': goStart(m.v); break;
     // (1.22.0) the map on the cluster: AK Cluster' Waze centre (a round-dial layout - 20's if it has none), the map's
@@ -1476,7 +1477,7 @@ function vehOut() {
         // (AUTO H on the console: on, and holding the car while it stands - demo/preload.js sends it as the car's StandStillFunction)
         autoHold: (Veh.extra.tt || {}).autoH ? (v.speed < 1 ? 2 : 1) : 0,
         // (1.16.0) what the front camera sees now (demo/adas.js): demo/preload.js sends it as the camera's events
-        adas: Veh.world || ADAS.world(Veh.extra.adas, Date.now()),
+        park: parkNow(), adas: Veh.world || ADAS.world(Veh.extra.adas, Date.now()),
         tyres: { p: { FL: P - 0.02, FR: P, RL: P + 0.1, RR: P + 0.08 }, t: { FL: T - 1, FR: T, RL: T + 2, RR: T + 1 } },
     });
     // (no drive battery on a petrol, diesel or M car: none of its values)
@@ -1610,6 +1611,53 @@ function adasPage() {
     [['centre', 'info'], ['adasLive', 'on'], ['bcShort', 'pages'], ['pageNow', Object.assign({}, s.pageNow, { [id]: page })], ['show', 'on']].forEach(([k, v]) => setIn(L, k, v));
     appLog('info', 'demo: AK Cluster: ' + id + ' at its ADAS page (' + page + ')');
 }
+function childUp(id) { const c = App.childId === id && App.child ? App.child : (Bg.get(id) || {}).child; return !!(c && c.connected); }
+/** (1.43.0) AK Cluster ADAS (the app) on the cluster, with all it draws: the automatic scene, the lanes, the steering assist. */
+function adasApp() {
+    const A = 'akakingj_cluster_adas';
+    if (!REG[A]) { appLog('warn', 'demo: AK Cluster ADAS is not in the cluster repository here (update it)'); return; }
+    goEnd();
+    if (Pwr.s !== 'on') pwrNow();
+    setIn(A, 'show', 'on');
+    [{ op: 'mode', v: 'auto' }, { op: 'lanes', v: 'straight' }, { op: 'stw', v: 'green' }].forEach((m) => { Veh.extra.adas = ADAS.apply(Veh.extra.adas, m); });
+    if (appId !== A) { appId = A; App.openNext = true; build(); }
+    // an app just starting takes the cluster over from another only by a change while it runs: said again once it is up
+    if (!childUp(A)) { let n = 0; const iv = setInterval(() => { if (childUp(A)) { clearInterval(iv); setTimeout(() => setIn(A, 'show', 'on'), 1500); } else if (++n > 60) clearInterval(iv); }, 500); }
+    toPages(vehMsg());
+    appLog('info', 'demo: AK Cluster ADAS on the cluster, the automatic scene, straight lanes, the steering assist green');
+}
+/* (1.43.0) the traffic light comes nearer as the car drives: its distance (m) goes down by the speed; passed, the next one
+   (another ID) is LIGHT_GAP m on. Standing, it stays. The camera sees it from 120 m (0.5 m a unit, 255 none). In the
+   automatic scene a light the moving car is about to pass is green. The departure tests' light: 30 m, as it was. */
+const LIGHT_GAP = { auto: 250, manual: 130 }, LIGHT_SEEN = 120;
+const Light = { d: 60, id: 4, key: '' };
+function lightStep(w, dt) {
+    if (!w || w.light === 'none' || Go) { if (!Go && w) Light.key = ''; return w; }
+    const mode = Veh.extra.adas.mode, v = Math.max(0, Number(Veh.v.speed) || 0) / 3.6 * (Veh.v.stage === 'R' ? -1 : 1);
+    if (Light.key !== mode) { Light.key = mode; Light.d = 60; }
+    Light.d = Math.min(LIGHT_GAP.auto, Light.d - v * dt);
+    if (Light.d < 2) { Light.d = LIGHT_GAP[mode] || LIGHT_GAP.auto; Light.id = Light.id >= 60 ? 4 : Light.id + 1; }
+    if (Light.d > LIGHT_SEEN) return Object.assign({}, w, { light: 'none', arrow: false });
+    return Object.assign({}, w, { light: mode === 'auto' && v > 1.5 && Light.d < 45 ? 'green' : w.light, lightX: Math.round(Light.d / 0.5), lightId: Light.id });
+}
+/* (1.43.0) in reverse: a wall behind, nearer on the left, and a post at the front right corner. It comes nearer with the car's
+   speed, down to 25 cm; standing in R it goes slowly nearer and off again, so the whole range is seen without driving */
+const Park = { on: false, d: 180, t: 0 };
+function parkStep(dt) {
+    const on = Veh.v.stage === 'R' && Pwr.s === 'on';
+    if (on && !Park.on) { Park.d = 180; Park.t = 0; }
+    Park.on = on;
+    if (!on) return;
+    const v = Math.max(0, Number(Veh.v.speed) || 0);
+    if (v > 0) { Park.d = Math.max(25, Park.d - v / 3.6 * 100 * dt); return; }
+    Park.t += dt;
+    if (Park.t > 1) Park.d = 105 + 75 * Math.cos((Park.t - 1) * 2 * Math.PI / 14);
+}
+function parkNow() {
+    if (!Park.on) return null;
+    const cm = (x) => { const n = Math.round(x); return n > 150 ? 253 : Math.max(20, n); };
+    return { rear: [24, 12, 5, 0, 52, 38, 24, 12].map((x) => cm(Park.d + x)), front: [253, 253, 253, 253, 70, 95, 253, 253] };
+}
 // The following adjustment is a visual demonstration, not an ACC physics or safety model.
 // The simulator's actual vehicle speed remains independently controlled.
 let demoGapTrack = null;
@@ -1646,7 +1694,8 @@ setInterval(() => {
     pwrStep(now);
     if (Veh.mode === 'auto') stepAuto(dt);
     goStep(now);
-    Veh.world = demoAccWorld(ADAS.world(Veh.extra.adas, now), dt);
+    Veh.world = lightStep(demoAccWorld(ADAS.world(Veh.extra.adas, now), dt), dt);
+    parkStep(dt);
     roadStep(dt, now);
     vehSend();
     if (pages.size && now - vehPage >= 100) { vehPage = now; toPages(vehMsg()); }

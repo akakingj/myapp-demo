@@ -8,6 +8,7 @@ import { makeHud } from './hud.js';
 import { makeMapView } from './mapview.js';
 import { makeAdas } from './adas.js';
 import { makeRoad } from './road.js';
+import { decodeEtc2 } from './etc2.js';
 const W = 1920, H = 720;
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs, ...kids) => {
@@ -742,7 +743,7 @@ function mvpOf(L, W, H) {
   return new Float32Array([2 * (r[0] - o[0]) / W, -2 * (r[1] - o[1]) / H, 0, 0, 2 * (u[0] - o[0]) / W, -2 * (u[1] - o[1]) / H, 0, 0, 0, 0, 1, 0, 2 * o[0] / W - 1, 1 - 2 * o[1] / H, 0, 1]);
 }
 const CLS = { ambient: 0, content: 1, overlay: 2, alert: 3 };
-const APP_ORDER = ['akakingj_cluster_layouts', 'akakingj_cluster_centre', 'akakingj_cluster_info'];
+const APP_ORDER = ['akakingj_cluster_layouts', 'akakingj_cluster_adas', 'akakingj_cluster_centre', 'akakingj_cluster_info'];
 const Cluster = (() => {
   const FS = {};                       // shader id -> GLSL
   const apps = new Map();              // app -> layers
@@ -803,6 +804,8 @@ const Cluster = (() => {
       gl.bindTexture(gl.TEXTURE_2D, e.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       const fmt = a.fmt === 'r8' ? gl.LUMINANCE : gl.RGBA;
       if (a.fmt === 'r8' || a.fmt === 'rgba8') gl.texImage2D(gl.TEXTURE_2D, 0, fmt, a.w, a.h, 0, fmt, gl.UNSIGNED_BYTE, p.data);
+      // (1.43.0) ETC2 (AK Cluster ADAS' cars, AK Cluster Store's animations): unpacked here, as WebGL 1 has none on most PCs
+      else if (a.fmt === 'etc2rgba' || a.fmt === 'etc2rgb') gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, a.w, a.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, decodeEtc2(p.data, a.w, a.h, a.fmt === 'etc2rgba'));
       const f = a.smp === 'bilinear' ? gl.LINEAR : gl.NEAREST;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -1262,7 +1265,7 @@ $('#clearlog').onclick = () => $('#log').replaceChildren();
  * Sizes in the screen's 1920 x 720 px (emu.css .pk-*). */
 // the order of the tiles on the car (the user's photo of it); apps not listed follow by name
 // (the demo: Car profile and the AK Cluster apps first, then the car's own order)
-const ORDER = ['car_profile', 'akakingj_cluster_layouts', 'akakingj_cluster_centre', 'akakingj_cluster_info', 'akakingj_cluster_themes', 'idv7lol', 'brake_test', 'warmup', 'service', 'redline', 'gforce', 'ak_water_cup', 'ak_air_flow', 'edrive', 'dyno', 'dtc_scanner', 'draggy', 'doom', 'car_vitals'];
+const ORDER = ['car_profile', 'akakingj_cluster_layouts', 'akakingj_cluster_adas', 'akakingj_cluster_centre', 'akakingj_cluster_info', 'akakingj_cluster_themes', 'idv7lol', 'brake_test', 'warmup', 'service', 'redline', 'gforce', 'ak_water_cup', 'ak_air_flow', 'edrive', 'dyno', 'dtc_scanner', 'draggy', 'doom', 'car_vitals'];
 const PK = { cols: 5, row: 236, padTop: 18, padBottom: 30, view: 640, track: 590 };   // (emu.css: grid rows, padding, .pk-body / .pk-bar height)
 const P = { tiles: [], all: [], focus: 0, scroll: 0, busy: null, shown: false };
 // (1.24.0) the user's order (a tile held and dragged; kept in the demo's data): its apps first, new ones after in the car's order

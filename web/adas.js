@@ -39,6 +39,7 @@ export function makeAdas({ $, el, send, seg, segSync }) {
   $('#adasDel').onclick = () => { if (sel) { send({ t: 'adas', op: 'del', id: sel }); sel = null; } };
   $('#adasClear').onclick = () => { send({ t: 'adas', op: 'clear' }); sel = null; };
   $('#adasReset').onclick = () => { send({ t: 'adas', op: 'reset' }); sel = null; };
+  $('#adasApp').onclick = () => send({ t: 'adasApp' });          // (1.43.0) AK Cluster ADAS, the app
   $('#adasView').onclick = () => send({ t: 'adasView' });
   // (1.39.0) AK HUD Info's departure alerts (the server's goStart)
   const goBtns = [...document.querySelectorAll('[data-go]')];

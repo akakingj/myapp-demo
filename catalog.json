@@ -7,7 +7,8 @@
     "de.bmw.environmentalmodel.TrafficLightRecognitionFrontCameraLegacy": { "events": [{ "name": "RecognitionTrafficLightCamera", "eventId": 32769 }] },
     "de.bmw.environmentalmodel.LaneBoundaries": { "events": [{ "name": "LaneBoundaries", "eventId": 32769 }, { "name": "LaneChange", "eventId": 32770 }] },
     "de.bmw.dass.GapVehicleAhead": { "fields": [{ "name": "DataFrontVehicle", "getter": 1, "notifier": 32769 }] },
-    "de.bmw.infotainment.navigation.positioning.Positioning": { "fields": [{ "name": "currentLocation", "getter": 1, "notifier": 32769 }] }
+    "de.bmw.infotainment.navigation.positioning.Positioning": { "fields": [{ "name": "currentLocation", "getter": 1, "notifier": 32769 }] },
+    "de.bmw.dass.ParkDistanceInformation": { "fields": [{ "name": "FrontDistanceNotificationPDC2", "getter": 1, "notifier": 32769 }, { "name": "RearDistanceNotificationPDC2", "getter": 2, "notifier": 32770 }] }
   },
   "instanceIDs": {
     "de.bmw.environmentalmodel.SignRecognitionFrontCamera": { "1": 1 },
@@ -16,6 +17,7 @@
     "de.bmw.environmentalmodel.TrafficLightRecognitionFrontCameraLegacy": { "1": 1 },
     "de.bmw.environmentalmodel.LaneBoundaries": { "1": 1 },
     "de.bmw.dass.GapVehicleAhead": { "1": 1 },
-    "de.bmw.infotainment.navigation.positioning.Positioning": { "1": 1 }
+    "de.bmw.infotainment.navigation.positioning.Positioning": { "1": 1 },
+    "de.bmw.dass.ParkDistanceInformation": { "1": 1 }
   }
 }
