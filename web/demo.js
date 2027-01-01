@@ -7,6 +7,7 @@ import { makeLights } from './lights.js';
 import { makeHud } from './hud.js';
 import { makeMapView } from './mapview.js';
 import { makeAdas } from './adas.js';
+import { makeReplay } from './replay.js';
 import { makeRoad } from './road.js';
 import { decodeEtc2 } from './etc2.js';
 const W = 1920, H = 720;
@@ -178,7 +179,9 @@ function onText(m) {
   case 'note': toast(m.s, true); break;
   case 'gong': gong(m.type); break;
   // the demo's own: the car, the background apps, the cluster
-  case 'veh': Car.update(m); break;
+  case 'veh': Car.update(m); Replay.update(m.rp); break;
+  case 'rpInfo': Replay.info(m); break;          // (1.44.0) the drive log's player
+  case 'rpOver': Replay.over(m); break;
   case 'bg': bgList(m.apps); break;
   case 'cluster-reset': Cluster.reset(m.fs); break;
   case 'cluster': Cluster.layers(m.app, m.layers, m.fsNew); break;
@@ -1469,7 +1472,7 @@ function layout() {
   }
   if (presentation) {
     // (1.40.0) the road and the HUD, the two displays large, the controls: a row for each that shows, the displays as large as the height lets them
-    const hud = !Hide.off('hud'), cluster = !Hide.off('cluster'), mgu = !Hide.off('stage'), seat = !Hide.off('seat');
+    const hud = !Hide.off('hud'), cluster = !Hide.off('cluster'), mgu = !Hide.off('stage'), seat = !Hide.off('seat') && !document.body.classList.contains('rp');      // (1.44.0: no controls under the drive log's bar)
     const rows = [], sizes = [];
     if (hud) { rows.push(narrow ? '"hud"' : '"hud hud"'); sizes.push('var(--road-h)'); }
     if (narrow) {
@@ -1601,6 +1604,7 @@ Lights = makeLights({ $, el, send, car: Car });
 Hud = makeHud({ $ });
 MapView = makeMapView({ cv: $('#mapCv'), get: () => ({ v: Car.v || {}, x: Car.extra || {}, nav: Car.nav, world: Car.world, side: Car.side || null }) });
 requestAnimationFrame(mapLoop);
+const Replay = makeReplay({ $, el, send });
 Adas = makeAdas({ $, el, send, seg, segSync });
 Road = makeRoad({ $, el, send, seg, segSync });
 if (S.signs) Road.signs(S.signs);

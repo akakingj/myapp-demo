@@ -101,6 +101,7 @@ process.on('message', (m) => {
     if (VEH.pwr !== pwrSent) { pwrSent = VEH.pwr; slowAt = 0; }
     try { if (Date.now() - slowAt >= 1000) { slowAt = Date.now(); slowSignals(feed, VEH); } } catch (e) { /* an app without them */ }
     try { songSignals(feed, VEH.song); } catch (e) { /* an app without it */ }
+    if (VEH.rp) { try { logRoad(VEH.rp); } catch (e) { /* another version of the app */ } }
     try { parkSignals(feed, VEH.park); } catch (e) { /* an app without them */ }
     try { adasSignals(feed, VEH.adas); } catch (e) { /* an app without them */ }
 });
@@ -141,7 +142,8 @@ function laneSignals(feed, L) {
     if (!L) { laneN = null; return; }
     fire(LANE_IF, 'LaneBoundaries', {
         laneRecognitionFront: { widthEgoLane: L.width },
-        laneBoundaryFront: L.bounds.map((y) => ({ existenceProbability: 0.95, pointSegment1: { y }, horizontalCurvatureSegment1: L.c, curvatureChangeSegment1: 0, headingAngleSegment1: 0, viewRange: 80 })),
+        laneBoundaryFront: L.log ? L.bounds.map((y) => ({ statusMeasurement: 'ELEMENT_MEASURED', existenceProbability: 1, pointSegment1: { x: 0, y }, baseSegment1: { angle: L.head, curvature: L.c }, parametersSegment1: { curvatureChange: L.dc, validLength: L.range } }))      // (1.44.0) a drive log's: in the car's own form
+            : L.bounds.map((y) => ({ existenceProbability: 0.95, pointSegment1: { y }, horizontalCurvatureSegment1: L.c, curvatureChangeSegment1: 0, headingAngleSegment1: 0, viewRange: 80 })),
         laneBoundaryPropertiesFront: L.kinds.map((type, i) => ({ typeInfo: { type }, color: L.yellow && L.yellow[i] ? 2 : 1 })),      // (1.43.0: yellow 2, the centre line)
     }, feed);
     if (laneN !== null && L.n > laneN && L.dir) fire(LANE_IF, 'LaneChange', { laneChange: L.dir === 'left' ? 1 : 2 }, feed);
@@ -165,6 +167,20 @@ function parkSignals(feed, p) {
     const none = [255, 255, 255, 255, 255, 255, 255, 255];
     fire(PDC_IF, 'RearDistanceNotificationPDC2', p ? p.rear : none, feed);
     fire(PDC_IF, 'FrontDistanceNotificationPDC2', p ? p.front : none, feed);
+}
+/* (1.44.0) the drive log's player: the road as it was drawn on the car (its bend, the log's), where AK Cluster ADAS would put it
+   on the cluster now - the two lines of our lane, by the app's own view, looked at only - and how far aside each is 35 m on */
+let overAt = 0;
+function logRoad(b) {
+    if (!b || Date.now() - overAt < 100) return;
+    overAt = Date.now();
+    const k = Object.keys(require.cache).find((f) => /akakingj_cluster_adas[\\/].*layout_adas\.js$/.test(f)), m = k && require.cache[k].exports;
+    const s = m && typeof m.lastScene === 'function' ? m.lastScene() : null;
+    if (!s || !s.V || !s.st || !s.shape || typeof s.V.at !== 'function' || Date.now() - s.at > 1000) return;
+    const road = (c, dc, r) => (x) => { if (!(x > 0)) return 0; const q = Math.min(x, Math.max(1, r)); return q * q * (c / 2 + q * dc / 6) + (x - q) * (c * q + dc * q * q / 2); };
+    const own = s.V.bend, was = road(b.c, b.dc, b.r), lines = [1.75, -1.75].map(() => []);
+    try { s.V.bend = was; [1.75, -1.75].forEach((y, i) => { for (let x = 1; x <= 70; x += x < 12 ? 1 : 3) { const p = s.V.at(x, y, 0, s.st.camY); if (p.d > 1 && p.y > 0 && p.y < 646 && p.x > -200 && p.x < 2120) lines[i].push([Math.round(p.x), Math.round(p.y)]); } }); } finally { s.V.bend = own; }
+    send({ t: 'rpOver', lines, was: Math.round(was(35) * 10) / 10, now: Math.round((s.shape.at ? s.shape.at(35) : 0) * 10) / 10 });
 }
 function adasSignals(feed, w) {
     try { laneSignals(feed, w && w.lanes); } catch (e) { /* an app without them */ }

@@ -40,7 +40,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.43.2';
+const DEMO_VERSION = '1.44.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -289,7 +289,7 @@ class Ws {
             let len = b[1] & 127, o = 2;
             if (len === 126) { if (b.length < 4) return; len = b.readUInt16BE(2); o = 4; } else if (len === 127) { if (b.length < 10) return; len = b.readUInt32BE(2) * 4294967296 + b.readUInt32BE(6); o = 10; }
             if (!masked) { this.close(1002); return; }               // a client's frames are always masked
-            if (len > 1 << 20) { this.close(1009); return; }
+            if (len > 12 << 20) { this.close(1009); return; }
             const mo = o;
             o += 4;
             if (b.length < o + len) return;
@@ -301,7 +301,7 @@ class Ws {
             if (op === 10) continue;
             if (op === 0 && this.frag) {
                 this.frag.parts.push(p);
-                if (this.frag.parts.reduce((n, x) => n + x.length, 0) > 1 << 20) { this.close(1009); return; }
+                if (this.frag.parts.reduce((n, x) => n + x.length, 0) > 12 << 20) { this.close(1009); return; }
                 if (fin) { const f = this.frag; this.frag = null; this._msg(f.op, Buffer.concat(f.parts)); }
                 continue;
             }
@@ -383,6 +383,7 @@ server.on('upgrade', (req, sock, head) => {
     const ws = new Ws(sock, head);
     pages.add(ws);
     ws.send(hello());
+    if (Rp.D) ws.send(rpInfo());
     if (App.spec) ws.send({ t: 'spec', spec: App.spec, values: App.values });
     ws.send({ t: 'screens', stack: App.stack, closed: App.closed });
     ws.send(App.status);
@@ -890,6 +891,7 @@ function onPage(ws, m) {
     // (1.39.0) AK Cluster on the cluster at its ADAS page (its ADAS look is hidden since 0.129.0)
     case 'adasView': adasPage(); break;
     case 'adasApp': adasApp(); break;
+    case 'rp': rpCmd(ws, m); break;
     // (1.39.0) AK HUD Info's departure alerts tried: the car ahead moves off, the light turns green
     case 'goTest': goStart(m.v); break;
     // (1.22.0) the map on the cluster: AK Cluster' Waze centre (a round-dial layout - 20's if it has none), the map's
@@ -1024,6 +1026,7 @@ function start(id) {
             if (m.t === 'cluster') { onCluster(id, ch, m); return; }
             if (m.t === 'amb') { onAmbient(m); return; }
             if (m.t === 'gong') { onGong(m); return; }
+            if (m.t === 'rpOver') { if (Rp.on) toPages(m); return; }
             if (m.t === 'sidecam') { onSidecam(m); return; }
             if (App.child !== ch) return;
             if (m.t === 'log') appLog(m.l, m.s);
@@ -1083,6 +1086,7 @@ function bgStart(id) {
         ch.on('message', (m) => {
             if (m.t === 'amb') onAmbient(m);
             else if (m.t === 'gong') onGong(m);
+            else if (m.t === 'rpOver') { if (Rp.on) toPages(m); }
             else if (m.t === 'sidecam') onSidecam(m);
             else if (m.t === 'cluster') onCluster(id, ch, m);
             else if (m.t === 'log' && m.l === 'error') appLog('error', '[' + id + '] ' + m.s);
@@ -1128,6 +1132,7 @@ function bgMsg() {
 const VEH0 = { pedal: 0, throttle: 3, speed: 0, rpm: 750, gear: 0, stage: 'P', driveMode: 'COMFORT', boostActual: -0.6, torque: 20, timing: 10, hpfp: 60, lpfp: 5.2,
     oil: 96, coolant: 90, gearbox: 78, iat: 31, outside: 20, fuelPct: 55, frange: 520, steer: 0, yaw: 0, gLat: 0, gLong: 0, tyreP: 2.5, tyreT: 25, soc: 70, kw: 0, battTemp: 26, erange: 30 };
 const ADAS = require('./adas');
+const REPLAY = require('./replay.js');          // (1.44.0) a drive out of AK Cluster ADAS's log
 const ROAD = require('./road');
 const EXTRA0 = { waze: 'cluster', hudPct: 70, night: false, indicator: 'off', vtype: 'petrol', hudSize: 'full', guiding: false, limit: 60, assist: 0, assistResume: 60, assistGap: 2, assistGapControl: false, tt: {}, adas: ADAS.DEFAULT(), road: ROAD.DEFAULT() , odo: 12345, trip: 123.4, tripMin: 95 , ambSlot: 1 , wheelHeat: false, mMode: 'road' };   // hudSize: full | low (the car's HUD setting); guiding: a route being guided (the HUD's guidance shows); limit: the speed limit's sign (0: none); assist: the driving assistant's set speed (0: off); tt: the warning lights switched on   // indicator: off | left | right | both (hazards)
 /* ---------------- the car's kind: petrol, diesel, an M car, a plug-in hybrid ----------------
@@ -1488,6 +1493,7 @@ function vehOut() {
         // (AUTO H on the console: on, and holding the car while it stands - demo/preload.js sends it as the car's StandStillFunction)
         autoHold: (Veh.extra.tt || {}).autoH ? (v.speed < 1 ? 2 : 1) : 0,
         // (1.16.0) what the front camera sees now (demo/adas.js): demo/preload.js sends it as the camera's events
+        rp: Rp.on && Rp.cmp && Rp.s ? Rp.s.drawn : null,                       // (1.44.0)
         park: parkNow(), adas: Veh.world || ADAS.world(Veh.extra.adas, Date.now()),
         tyres: { p: { FL: P - 0.02, FR: P, RL: P + 0.1, RR: P + 0.08 }, t: { FL: T - 1, FR: T, RL: T + 2, RR: T + 1 } },
     });
@@ -1557,7 +1563,7 @@ function knockNow() {
     const t = Date.now() - (Veh.knockAt || 0);
     return t < 1000 ? { retard: 3, flag: 1 } : t < 2000 ? { retard: 1.5, flag: 0 } : { retard: 0, flag: 0 };
 }
-const vehMsg = () => ({ t: 'veh', pwr: Pwr.s, music: Music.now(), nav: Nav.info(), go: goNow(), sidecam: sideNow(), keys: Veh.keys, indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
+const vehMsg = () => ({ t: 'veh', rp: rpNow(), pwr: Pwr.s, music: Music.now(), nav: Nav.info(), go: goNow(), sidecam: sideNow(), keys: Veh.keys, indAt: Veh.indAt || 0, knock: knockNow(), amb: Object.assign(ambOut(), { palette: AMB_SLOT_RGB }), tv: TV.on, mode: Veh.mode, v: Veh.v, extra: Veh.extra, phase: Veh.auto.phase, kind: kindNow(), kindFrom: profileEngine ? 'profile' : 'demo', adas: Veh.world || null,
     road: Object.assign({ drive: Drive.info(), route: Route.info(), last: Road.last && Date.now() - Road.last.at < 10000 ? Road.last : null, info: !!INFO_DIR }) });
 const children = () => [App.child].concat(Array.from(Bg.values()).map((b) => b.child)).filter((c) => c && c.connected);
 /** the car's own signals, as kit/tools/hu-stub.js feeds them (its "manual" signals: raw values, 20 a second): the apps
@@ -1593,6 +1599,7 @@ function goStep(now) {
     else if (t >= GO_GREEN) Veh.extra.adas.light = 'green';
 }
 function goEnd() {
+    rpHold();
     if (!Go) return;
     const k = Go.keep;
     Go = null;
@@ -1629,13 +1636,89 @@ function adasApp() {
     if (!REG[A]) { appLog('warn', 'demo: AK Cluster ADAS\'s repository is not here (demo_repos.txt: adas=)'); return; }
     goEnd();
     if (Pwr.s !== 'on') pwrNow();
-    setIn(A, 'show', 'on');
+    adasUp();
     [{ op: 'mode', v: 'auto' }, { op: 'lanes', v: 'straight' }, { op: 'stw', v: 'green' }].forEach((m) => { Veh.extra.adas = ADAS.apply(Veh.extra.adas, m); });
+    toPages(vehMsg());
+    appLog('info', 'demo: AK Cluster ADAS on the cluster, the automatic scene, straight lanes, the steering assist green');
+}
+/** AK Cluster ADAS shown on the cluster, and its page on the centre display */
+function adasUp() {
+    const A = 'akakingj_cluster_adas';
+    setIn(A, 'show', 'on');
     if (appId !== A) { appId = A; App.openNext = true; build(); }
     // an app just starting takes the cluster over from another only by a change while it runs: said again once it is up
     if (!childUp(A)) { let n = 0; const iv = setInterval(() => { if (childUp(A)) { clearInterval(iv); setTimeout(() => setIn(A, 'show', 'on'), 1500); } else if (++n > 60) clearInterval(iv); }, 500); }
+}
+/* ---------------- (1.44.0) the drive log's player ----------------
+   A log file of AK Cluster ADAS opened in the page is driven again: its speed, its way, the lines, the light, the signs and
+   the cruise control go to every app as the car's own signals, and the app draws the road anew. What the demo's car was
+   doing comes back when the replay is closed, or when something else takes the car. The file is kept in memory only. */
+const Rp = { D: null, name: '', t: 0, rate: 1, play: false, on: false, cmp: true, s: null, keep: null, n: 0, was: null, signAt: 0, signs: '' };
+const RP_SIGN = { children: 'DS_CHILDREN', give_way: 'GIVE_WAY', no_stopping: 'NO_STANDING_ANYTIME', no_entry: 'NO_ENTRY', bump: 'DS_ONE_BUMP', crossing: 'DS_PEDESTRIAN_CROSSING', road_works: 'DS_ROAD_WORKS', stop: 'STOP_SIGN' };
+const rpNow = () => (Rp.D ? { at: Math.round(Rp.t * 10) / 10, play: Rp.play, rate: Rp.rate, cmp: Rp.cmp, on: Rp.on } : null);
+function rpTake() {
+    if (Rp.on) return;
+    goEnd();
+    if (Pwr.s !== 'on') pwrNow();
+    const x = Veh.extra;
+    Rp.keep = { mode: Veh.mode, v: Object.assign({}, Veh.v), x: { indicator: x.indicator, limit: x.limit, assist: x.assist, assistGap: x.assistGap } };
+    Rp.on = true; Rp.was = null; Rp.signs = '';
+    adasUp();
+}
+/** the demo's own car again; the log stays open */
+function rpHold() {
+    if (!Rp.on) return;
+    const k = Rp.keep;
+    Rp.on = Rp.play = false; Rp.s = null; Rp.keep = null;
+    Veh.mode = k.mode; Object.assign(Veh.v, k.v); Object.assign(Veh.extra, k.x);
+    if (Veh.mode === 'auto') Veh.auto = { phase: 'idle', t: 0 };
+}
+function rpCmd(ws, m) {
+    if (m.op === 'load') {
+        let D;
+        try { D = REPLAY.parse(m.text); } catch (e) { ws.send({ t: 'rpInfo', error: e.message }); return; }
+        if (!REG.akakingj_cluster_adas) { ws.send({ t: 'rpInfo', error: 'AK Cluster ADAS 앱이 없어 재생할 수 없습니다.' }); return; }
+        rpHold();
+        Object.assign(Rp, { D, name: String(m.name || '').slice(0, 80), t: 0, rate: 1, play: true });
+        rpTake(); Rp.play = true;
+        toPages(rpInfo());
+        appLog('info', 'demo: a drive log opened, ' + Math.round(D.dur) + ' s');
+    } else if (!Rp.D) return;
+    else if (m.op === 'play') { if (Rp.t >= Rp.D.dur) Rp.t = 0; rpTake(); Rp.play = true; }
+    else if (m.op === 'pause') Rp.play = false;
+    else if (m.op === 'seek' && isFinite(Number(m.at))) { Rp.t = Math.max(0, Math.min(Rp.D.dur, Number(m.at))); rpTake(); if (m.play) Rp.play = true; }
+    else if (m.op === 'rate' && [0.5, 1, 2, 4].indexOf(m.v) >= 0) Rp.rate = m.v;
+    else if (m.op === 'cmp') Rp.cmp = m.v === true;
+    else if (m.op === 'close') { rpHold(); Rp.D = null; toPages(rpInfo()); }
     toPages(vehMsg());
-    appLog('info', 'demo: AK Cluster ADAS on the cluster, the automatic scene, straight lanes, the steering assist green');
+}
+const rpInfo = () => ({ t: 'rpInfo', name: Rp.name, info: Rp.D ? REPLAY.info(Rp.D) : null });
+function rpStep(dt, now) {
+    if (!Rp.on) return;
+    if (Rp.play) { Rp.t += dt * Rp.rate; if (Rp.t >= Rp.D.dur) { Rp.t = Rp.D.dur; Rp.play = false; } }
+    const s = Rp.s = REPLAY.sample(Rp.D, Rp.t), still = !Rp.play, d = Veh.v, kmh = s.v, was = Rp.was;
+    // (the log of an app without them: the gear and the rpm an easy drive has at that speed)
+    let g = s.gear, rpm = s.rpm;
+    if (!(g >= 1)) { g = 1; while (g < 8 && kmh / KMH_PER_1000[g + 1] * 1000 > 1350) g++; }
+    if (!(rpm > 0)) rpm = Math.max(800, kmh / KMH_PER_1000[g] * 1000);
+    const acc = was && !still && now > was.at ? Math.max(-9, Math.min(9, (kmh - was.v) / 3.6 / ((now - was.at) / 1000 * Rp.rate))) / 9.81 : 0;
+    Veh.mode = 'manual';
+    Object.assign(d, { stage: 'D', gear: g, speed: kmh, rpm: Math.round(rpm), yaw: s.yaw, steer: Math.round(s.st * 10) / 10, gLat: Math.round(kmh / 3.6 * s.yaw / 57.3 / 9.81 * 100) / 100, gLong: Math.round((d.gLong * 0.8 + acc * 0.2) * 100) / 100 });
+    Rp.was = { v: kmh, at: now };
+    const x = Veh.extra, c = s.cruise, ind = s.left ? 'left' : s.right ? 'right' : 'off';
+    if (x.indicator !== ind) { x.indicator = ind; Veh.indAt = ind === 'off' ? 0 : now; }
+    x.limit = 0; x.assist = c && c.on ? c.set : 0; if (c && c.on) x.assistGap = Math.max(1, Math.min(4, c.bars));
+    if (s.crossed && s.crossed !== Rp.cross) Rp.n++;
+    Rp.cross = s.crossed;
+    const L = s.lines, li = s.light;
+    const objs = s.cars.map((o) => ({ id: o.id, type: o.type, lat: -o.y, z: o.x, y: Math.round(o.y * 100) / 100, move: o.move, tube: Math.abs(o.y - s.c * o.x * o.x / 2) < 1.75 ? 'ego' : o.y > 0 ? 'left' : 'right', cut: null }));
+    Veh.world = { objs, light: li ? li.colour : 'none', arrow: !!(li && li.arrow), lead: objs.some((o) => o.id === s.lead) ? s.lead : null, stw: c && c.on && /^(green|yellow|red)$/.test(c.wheel) ? c.wheel : 'off',
+        lightX: li ? Math.min(252, Math.round(li.m / 0.5)) : undefined, lightId: li ? li.id : undefined,
+        lanes: L.length ? { mode: 'log', log: true, c: s.c, dc: s.dc, head: s.head, range: s.range || 30, p: 0, bounds: L.map((q) => q.y), kinds: L.map((q) => q.type), yellow: L.map((q) => q.yellow), n: Rp.n, dir: s.crossed, width: s.width || 3.2 } : null };
+    // (the signs: as they come, and every 2 s while they stand, as the camera reads them)
+    const key = s.signs.join();
+    if (key && !still && (key !== Rp.signs || now - Rp.signAt > 2000)) { const q = s.signs.map((n) => RP_SIGN[n]).filter((n) => n && ROAD.TYPES.indexOf(n) >= 0); if (q.length) sendSigns(q.slice(0, 3).map((type) => ({ type, side: 'right', x: 30 }))); Rp.signAt = now; }
+    Rp.signs = key;
 }
 /* (1.43.0) the traffic light comes nearer as the car drives: its distance (m) goes down by the speed; passed, the next one
    (another ID) is LIGHT_GAP m on. Standing, it stays. The camera sees it from 120 m (0.5 m a unit, 255 none). In the
@@ -1708,10 +1791,11 @@ setInterval(() => {
     Veh.world = lightStep(demoAccWorld(ADAS.world(Veh.extra.adas, now), dt), dt);
     parkStep(dt);
     roadStep(dt, now);
+    rpStep(dt, now);
     vehSend();
     if (pages.size && now - vehPage >= 100) { vehPage = now; toPages(vehMsg()); }
     const keep = JSON.stringify({ mode: Veh.mode, v: Veh.mode === 'manual' ? Veh.v : undefined, extra: Veh.extra });
-    if (!Go && keep !== vehSaved) { vehSaved = keep; try { fs.writeFileSync(path.join(DATA, 'car.json'), keep); } catch (e) { /* not kept */ } }
+    if (!Go && !Rp.on && keep !== vehSaved) { vehSaved = keep; try { fs.writeFileSync(path.join(DATA, 'car.json'), keep); } catch (e) { /* not kept */ } }
 }, 50).unref();
 /** the Waze map's place (Cluster Info reads waze-on-cluster's status.json to put its panel on the map) */
 function writeWaze() {

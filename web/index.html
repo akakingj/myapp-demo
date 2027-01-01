@@ -118,6 +118,7 @@
       <!-- (the stock cluster's frames and readings: over the map, as the car's) -->
       <canvas id="mockTop" class="full" width="1920" height="720"></canvas>
       <canvas id="ovl" class="full" width="1920" height="720"></canvas>
+      <canvas id="rpOver" class="full" width="1920" height="720"></canvas>
       <svg id="turnL" class="turn" viewBox="0 0 40 32"><path d="M2 16 18 2v8h20v12H18v8z"/></svg>
       <svg id="turnR" class="turn" viewBox="0 0 40 32"><path d="M38 16 22 2v8H2v12h20v8z"/></svg>
       <div class="lcd"></div>
@@ -204,6 +205,11 @@
 <div class="row"><button id="adasApp" data-needs="akakingj_cluster_adas" title="AK Cluster ADAS 앱을 계기판에 켜고 자동 장면, 직선 차선, 조향 보조 녹색을 함께 켬">AK Cluster ADAS 보기</button></div>
 <div class="row" data-needs="akakingj_cluster_layouts"><button id="adasView" title="AK Cluster 앱: 가운데 창을 ADAS 페이지로, BC 버튼으로 페이지 넘기기 켬, 계기판에 표시">AK Cluster의 ADAS 페이지 보기</button></div>
 </section>
+<section data-tab="road"><div data-needs="akakingj_cluster_adas"><h2>운전 로그 재생</h2>
+<!-- (1.44.0) a log of AK Cluster ADAS driven again: the bar at the page's foot (replay.js) -->
+<div class="row"><button id="rpOpen" type="button" title="AK Cluster ADAS의 로그 파일(akakingj_cluster_adas-log.txt)을 골라 그 주행을 다시 재생합니다">로그 파일 열기</button></div>
+<div id="rpNote" class="dim" style="font-size:11px" aria-live="polite"></div>
+</div></section>
 <section data-tab="road"><h2>도로 · 경로 안내</h2>
 <div class="lbl">제한 속도</div><div class="seg2" id="limitSeg"></div>
 <div class="lbl">길 안내</div><div class="seg2" id="guideSeg"></div>
@@ -288,6 +294,16 @@
 <pre id="log"></pre>
 </details>
 </section>
+</aside>
+<!-- (1.44.0) the drive log's player -->
+<input id="rpFile" type="file" accept=".txt,.log,text/plain" hidden>
+<aside id="rpBar" aria-label="운전 로그 재생" hidden>
+<div class="rpRow"><button id="rpPlay" type="button">재생</button><button id="rpBack" type="button">-10초</button><button id="rpOn" type="button">+10초</button><span id="rpRate" class="rpGroup"></span>
+<label class="rpCheck" title="차에서 그려졌던 길을 주황색 점선으로 겹쳐 보여 줍니다"><input id="rpCmp" type="checkbox" checked> 차에서 그린 길 겹치기</label><span id="rpOff"></span>
+<span class="sp"></span><b id="rpTime">0:00</b><button id="rpOpen2" type="button">다른 로그</button><button id="rpClose" type="button">닫기</button></div>
+<canvas id="rpGraph" width="900" height="110" title="속도(km/h). 누르거나 끌면 그 시각으로 갑니다"></canvas>
+<div class="rpRow" id="rpPartsRow"><span class="dim">문제 지점</span><span id="rpParts" class="rpGroup"></span></div>
+<div class="rpRow dim rpFoot"><span id="rpName"></span><span class="sp"></span><span id="rpLess"></span></div>
 </aside>
 <script type="module" src="demo.js"></script>
 </body>
