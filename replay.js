@@ -53,12 +53,13 @@ function linesIn(s) {
     return out;
 }
 function notesOf(text) {
-    const N = { light: [], lines: [], signs: [], cruise: [] };
+    const N = { light: [], lines: [], signs: [], cruise: [], speeds: [] };
     let sec = '';
     text.split('\n').forEach((l) => {
         const h = /^\[(.+?)\]/.exec(l); if (h) { sec = h[1]; return; }
         const m = /^(\d+:\d\d) (-?\d+) (.*)$/.exec(l); if (!m) return;
         const t = secs(m[1]), s = m[3];
+        N.speeds.push({ t, v: Number(m[2]) });
         if (/^traffic light/.test(sec)) N.light.push({ t, s });
         else if (/^lanes/.test(sec)) { if (/^no lines/.test(s)) N.lines.push({ t, l: [] }); else if (/^-?[\d.]+ (yellow )?\S+.* -> /.test(s)) N.lines.push({ t, l: linesIn(s) }); }
         else if (/^signs/.test(sec)) N.signs.push({ t, l: s === 'none' ? [] : s.split(',').map((x) => x.trim().split(' ')[0]) });
@@ -83,6 +84,23 @@ function lightsOf(list, odo) {
     return out;
 }
 
+/* (1.44.2) up to 0.5.2 a row was every fifth look of a timer that came late: about 1.02 s of the drive, not 1. How long it was in this log,
+   and how late the first one: where the speeds noted in "--- drive ---" with their time lie best on the rows' own. Only while
+   we moved (standing still says nothing); too few of them: 1.02. -> { k, late } */
+function paceOf(D, speeds) {
+    const V = D.rows.map((r) => r.v || 0), n = V.length, e = D.every;
+    const at = (x) => { const i = Math.max(0, Math.min(n - 2, Math.floor(x))), f = Math.max(0, Math.min(1, x - i)); return V[i] + (V[i + 1] - V[i]) * f; };
+    const q = speeds.filter((s) => s.t >= D.lost && (s.v > 0 || at((s.t - D.lost) / e) > 0));
+    if (q.length < 25 || Math.max(...q.map((s) => s.v)) < 15) return { k: 1.02, late: 0 };
+    let best = null;
+    const step = Math.max(1, Math.ceil(q.length / 400)), p = q.filter((s, i) => i % step === 0);
+    for (let k = 1; k <= 1.05001; k += 0.0004) for (let late = -1; late <= 2.001; late += 0.1) {
+        let c = 0; for (const s of p) c += Math.min(6, Math.abs(at((s.t - D.lost * k - late) / (k * e)) - s.v));
+        if (!best || c < best.c) best = { c, k, late };
+    }
+    return { k: Math.round(best.k * 1e4) / 1e4, late: Math.round(best.late * 10) / 10 };
+}
+
 function parse(text) {
     text = String(text || '').replace(/\r/g, '');
     const head = /=== AK Cluster ADAS ([\d.]+) ===/.exec(text), tr = section(text, 'trace');
@@ -95,7 +113,8 @@ function parse(text) {
         if (a) { D.every = Math.max(0.2, Number(a[1]) || 1); D.rows = rowsOf(a[2]); } else if (p) D.parts.push({ why: p[1], at: Number(p[2]) - D.lost, off: Number(p[3]), rows: rowsOf(p[5]) });
     });
     if (D.rows.length < 2) throw new Error('이 로그의 주행 기록이 너무 짧습니다.');
-    D.dur = (D.rows.length - 1) * D.every;
+    const dr = section(text, 'drive'), b = /began (\d+:\d\d)/.exec(dr), N = notesOf(dr), ver = D.version.split('.').map(Number);
+    D.dur = (D.rows.length - 1) * D.every; D.fine = fine;
     // (a moment's own rows start 4 s before it, but the log's second can be some seconds early: where the rows both have are the same)
     D.parts = D.parts.filter((p) => p.rows.length > 5 && p.at > -6 && p.at < D.dur + 6).sort((a, b) => a.at - b.at);
     D.parts.forEach((p) => {
@@ -108,14 +127,16 @@ function parse(text) {
         if (best) p.at = p.from + 4;
         p.to = p.from + (p.rows.length - 1) * fine;
     });
+    // (1.44.2: all of it to the drive's own seconds; from 0.5.3 on a row is a second by the clock)
+    const old = !(ver[0] > 0 || ver[1] > 5 || (ver[1] === 5 && ver[2] >= 3)), W = old ? paceOf(D, N.speeds) : { k: 1, late: 0 };
+    D.pace = W.k; D.every *= W.k; D.fine *= W.k; D.dur *= W.k; D.parts.forEach((p) => { p.at *= W.k; p.from *= W.k; p.to *= W.k; });
     D.odo = [0]; for (let i = 1; i < D.rows.length; i++) D.odo.push(D.odo[i - 1] + ((D.rows[i - 1].v || 0) + (D.rows[i].v || 0)) / 7.2 * D.every);
-    const dr = section(text, 'drive'), b = /began (\d+:\d\d)/.exec(dr), N = notesOf(dr);
     D.began = b ? b[1] : '';
-    Object.keys(N).forEach((k) => N[k].forEach((e) => { e.t -= D.lost; }));
+    Object.keys(N).forEach((k) => N[k].forEach((e) => { e.t -= D.lost * W.k + W.late; }));
     D.lights = lightsOf(N.light, (t) => odoAt(D, t)); D.lines = N.lines; D.signs = N.signs; D.cruise = N.cruise;
     D.hasCars = D.rows.some((r) => num(r.i1)); D.hasRpm = D.rows.some((r) => num(r.rp));
     // (0.5.0 on: the wheel's own angle; before, another figure was read in its place - then from the way the car turned)
-    const v = D.version.split('.').map(Number); D.wheel = v[0] > 0 || v[1] >= 5;
+    D.wheel = ver[0] > 0 || ver[1] >= 5;
     // (1.44.1) the lines' heading: degrees as the camera sends it up to 0.4, radians in the log from 0.5.0 on; the car's way is degrees
     D.headBy = D.wheel ? 180 / Math.PI : 1;
     return D;
@@ -124,7 +145,7 @@ function odoAt(D, t) { const x = Math.max(0, Math.min(D.rows.length - 1, t / D.e
 const lastOf = (list, t) => { let r = null; for (const e of list) { if (e.t > t) break; r = e; } return r; };
 
 function sample(D, t) {
-    const p = D.parts.find((q) => t >= q.from && t < q.to), rows = p ? p.rows : D.rows, x = p ? (t - p.from) / fine : Math.max(0, t) / D.every;
+    const p = D.parts.find((q) => t >= q.from && t < q.to), rows = p ? p.rows : D.rows, x = p ? (t - p.from) / D.fine : Math.max(0, t) / D.every;
     const i = Math.max(0, Math.min(rows.length - 1, Math.floor(x))), A = rows[i], B = rows[Math.min(i + 1, rows.length - 1)], f = Math.max(0, Math.min(1, x - i));
     const mix = (k) => (num(A[k]) && num(B[k]) ? A[k] + (B[k] - A[k]) * f : num(A[k]) ? A[k] : null);
     const fl = A.fl || 0, v = mix('v') || 0, yaw = mix('yaw') || 0, yl = mix('yl'), yr = mix('yr');
