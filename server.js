@@ -12,6 +12,7 @@
  *
  *   node server.js --apps <apps repository> [--cluster <cluster apps repository>] [--styles <AK Cluster Plus's repository>]
  *     [--themes <AK Cluster New's repository>] [--store <AK Cluster Store's repository>]
+ *     [--adas <AK Cluster ADAS's repository>]
  *                  [--data <folder>] [--port 8077] [--no-open]
  *   (Windows: launcher/mgu_demo.bat, which fetches the newest code of the demo and of the repositories you chose first)
  *   (1.24.0: a repository of its own; the apps repository given with --apps - beside it as before when the demo sits in
@@ -39,7 +40,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.43.0';
+const DEMO_VERSION = '1.43.1';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -94,6 +95,15 @@ const S = (() => {
     const c = [o, process.env.DEMO_STORE].filter(Boolean).map((p) => path.resolve(p));
     return c.find((p) => fs.existsSync(path.join(p, 'apps', STORE_APP, 'app.json')) && fs.existsSync(path.join(p, 'kit', 'tools', 'build.py'))) || null;
 })();
+/** (1.43.1) AK Cluster ADAS's repository (optional): --adas or DEMO_ADAS. Its one app, staged by its own
+ *  tools/mgu/stage.js as the cluster repository's apps. It goes before the cluster repository, whose older copy of the
+ *  app is not taken then. */
+const ADAS_APP = 'akakingj_cluster_adas';
+const F = (() => {
+    const o = opt('--adas', null);
+    const c = [o, process.env.DEMO_ADAS].filter(Boolean).map((p) => path.resolve(p));
+    return c.find((p) => fs.existsSync(path.join(p, 'apps', ADAS_APP, 'app.json')) && fs.existsSync(path.join(p, 'tools', 'mgu', 'stage.js'))) || null;
+})();
 /** the demo's own files (each app's settings, the shared /dev/shm files, the cluster apps' staged code): --data */
 const DATA = path.resolve(opt('--data', path.join(__dirname, '.data')));
 const SHM = path.join(DATA, 'shm');
@@ -127,13 +137,14 @@ const PY = (() => {
 let REG = {};
 function scanApps() {
     const reg = {};
-    [[A, 'A'], [B, 'B'], [C, 'C'], [D, 'D'], [S, 'E']].forEach(([root, repo]) => {
+    [[A, 'A'], [F, 'F'], [B, 'B'], [C, 'C'], [D, 'D'], [S, 'E']].forEach(([root, repo]) => {
         if (!root) return;
         let dirs = [];
         try { dirs = fs.readdirSync(path.join(root, 'apps')); } catch (e) { return; }
         dirs.forEach((id) => {
             if (repo === 'B' && !/^akakingj_/.test(id)) return;        // (the cluster repository: the AK apps only)
             if (repo === 'E' && id !== STORE_APP) return;
+            if (repo === 'F' && id !== ADAS_APP) return;
             if (repo === 'C' && id !== STYLES_APP) return;   // (its one app: AK Cluster Plus)
             if (reg[id]) return;
             let j;
@@ -154,11 +165,11 @@ let appId = null;                                // the app on the centre displa
 function buildApp(id) {
     const a = REG[id];
     if (!a) return Promise.resolve({ error: 'no app ' + id });
-    if (a.repo === 'B') {
-        // the cluster repository's own stager (JavaScript; as its build.py --language ko for what runs here)
+    if (a.repo === 'B' || a.repo === 'F') {
+        // the repository's own stager (JavaScript; as its build.py --language ko for what runs here)
         return new Promise((res) => setImmediate(() => {
             try {
-                const f = require.resolve(path.join(B, 'tools', 'mgu', 'stage.js'));
+                const f = require.resolve(path.join(a.root, 'tools', 'mgu', 'stage.js'));
                 delete require.cache[f];
                 res({ dir: require(f).stageApp(id, STAGE, 'ko') });
             } catch (e) { res({ error: String(e && e.stack || e) }); }
@@ -419,7 +430,7 @@ function sourcesInfo() {
         // (1.24.0: named by the repository the launcher fetched it from, else by its folder)
         return Object.assign({}, s, { name: s.repo || (root ? path.basename(root) : name) });
     };
-    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster Plus')] : [], D ? [one(D, 'AK Cluster New')] : [], S ? [one(S, 'AK Cluster Store')] : []);
+    return [one(A, '앱 저장소'), one(B, '계기판 저장소')].concat(C ? [one(C, 'AK Cluster Plus')] : [], D ? [one(D, 'AK Cluster New')] : [], S ? [one(S, 'AK Cluster Store')] : [], F ? [one(F, 'AK Cluster ADAS')] : []);
 }
 /** the cluster's glass as the car shows it, from AK Cluster' layout_common.js (its own measurements of the car):
  *  the map's place, the car's bottom strip, the driver camera's cowl, the slanted top corners, the stock warning
@@ -1615,7 +1626,7 @@ function childUp(id) { const c = App.childId === id && App.child ? App.child : (
 /** (1.43.0) AK Cluster ADAS (the app) on the cluster, with all it draws: the automatic scene, the lanes, the steering assist. */
 function adasApp() {
     const A = 'akakingj_cluster_adas';
-    if (!REG[A]) { appLog('warn', 'demo: AK Cluster ADAS is not in the cluster repository here (update it)'); return; }
+    if (!REG[A]) { appLog('warn', 'demo: AK Cluster ADAS\'s repository is not here (demo_repos.txt: adas=)'); return; }
     goEnd();
     if (Pwr.s !== 'on') pwrNow();
     setIn(A, 'show', 'on');
@@ -1764,7 +1775,7 @@ function assetOf(root, id, rel) {
 }
 function watchAll() {
     watchers.forEach((w) => w.close());
-    const dirs = [[A, 'apps'], [A, 'kit/runtime'], [B, 'apps'], [B, 'shared'], [B, 'kit/runtime'], [C, 'apps'], [C, 'kit/runtime'], [D, 'apps'], [D, 'shared'], [D, 'kit/runtime'], [S, 'apps'], [S, 'kit/runtime']].filter(([r]) => r).map(([r, d]) => [r, path.join(r, d)]);
+    const dirs = [[A, 'apps'], [A, 'kit/runtime'], [B, 'apps'], [B, 'shared'], [B, 'kit/runtime'], [C, 'apps'], [C, 'kit/runtime'], [D, 'apps'], [D, 'shared'], [D, 'kit/runtime'], [S, 'apps'], [S, 'kit/runtime'], [F, 'apps'], [F, 'kit/runtime']].filter(([r]) => r).map(([r, d]) => [r, path.join(r, d)]);
     let t = null, hit = new Set(), rescan = false;
     const kick = (root, dir) => (ev, f) => {
         if (f && /(^|[/\\])\.|~$|\.swp$|\.tmp$/.test(String(f))) return;            // editor temp files

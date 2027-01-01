@@ -58,6 +58,7 @@ cluster=none
 styles=none
 themes=none
 store=none
+adas=none
 ```
 
 | 줄 | 내용 |
@@ -67,10 +68,11 @@ store=none
 | `styles` | `akakingj_cluster_id8` 앱이 든 저장소 (선택). 그 저장소에서는 이 앱 하나만 빌드합니다 |
 | `themes` | AK Cluster New 앱이 든 저장소 (선택, 예: `akakingj/myapp-cluster-new`). 예전 `demo_repos.txt`에는 이 줄이 없으니 직접 넣습니다 |
 | `store` | AK Cluster Store(`idv7lol`) 앱이 든 저장소 (선택, 예: `akakingj/myapp-cluster-store`). 예전 `demo_repos.txt`에는 없으니 직접 넣습니다 |
+| `adas` | AK Cluster ADAS(`akakingj_cluster_adas`) 앱이 든 저장소 (선택, 1.43.1). 예전 `demo_repos.txt`에는 이 줄이 없으니 직접 넣습니다 |
 
 - 주소는 `계정/저장소`, `https://github.com/계정/저장소`, `.../tree/브랜치` 모두 됩니다. 브랜치는 `@브랜치`로 붙입니다.
-- 주소를 바꾸면 다음 실행 때 새 저장소에서 받아 `src\`의 같은 자리(`apps`, `cluster`, `styles`, `themes`, `store`)를 바꿉니다.
-- `mgu_demo.bat` 위쪽의 `APPS_REPO`, `CLUSTER_REPO`, `STYLES_REPO`, `THEMES_REPO`, `STORE_REPO`(와 `_BRANCH`)를 켜면 그 값이 파일보다 앞섭니다.
+- 주소를 바꾸면 다음 실행 때 새 저장소에서 받아 `src\`의 같은 자리(`apps`, `cluster`, `styles`, `themes`, `store`, `adas`)를 바꿉니다.
+- `mgu_demo.bat` 위쪽의 `APPS_REPO`, `CLUSTER_REPO`, `STYLES_REPO`, `THEMES_REPO`, `STORE_REPO`, `ADAS_REPO`(와 `_BRANCH`)를 켜면 그 값이 파일보다 앞섭니다.
 - 데모 자신을 받는 곳은 `DEMO_REPO`, `DEMO_BRANCH`이고, 기본은 `akakingj/myapp-demo`, `main`입니다.
 
 ## AK Cluster New (`themes`) (1.36.0)
@@ -448,7 +450,8 @@ ChairPlay의 코드는 쓰지 않습니다.
 ## AK Cluster ADAS 보기 (1.43.0)
 
 설정 [시나리오] 탭 **ADAS · 전방 카메라**의 **AK Cluster ADAS 보기**를 누르면 그 앱을 계기판에 켜고, 자동 장면 · 직선 차선 · 조향 보조
-녹색을 함께 켭니다. 처음 상태에서는 카메라가 모두 꺼져 있어 차선과 주변 차가 나오지 않습니다.
+녹색을 함께 켭니다. 앱은 `demo_repos.txt`의 `adas`(직접 실행: `--adas 폴더`)에 넣은 저장소에서 읽습니다(1.43.1). `cluster` 저장소에
+같은 앱이 남아 있어도 `adas` 쪽을 씁니다. 처음 상태에서는 카메라가 모두 꺼져 있어 차선과 주변 차가 나오지 않습니다.
 
 - **차 그림**: 앱이 보내는 ETC2 압축 그림을 브라우저에서 풀어 그립니다(`web/etc2.js`). AK Cluster Store의 애니메이션도 이제 원래 형식 그대로 그립니다.
 - **신호등 거리**: 속도에 맞춰 가까워지고(120 m부터 보임), 지나가면 자동 장면은 250 m, 직접 놓기는 130 m 앞에 다음 신호등이 있습니다. 서 있으면 그대로입니다.
@@ -533,7 +536,7 @@ ChairPlay의 코드는 쓰지 않습니다.
 직접 실행:
 
 ```
-node server.js --apps <앱 저장소 폴더> [--cluster <계기판 앱 저장소 폴더>] [--styles <폴더>] [--themes <폴더>] [--store <폴더>] [--data <폴더>] [--port 8077] [--no-open]
+node server.js --apps <앱 저장소 폴더> [--cluster <계기판 앱 저장소 폴더>] [--styles <폴더>] [--themes <폴더>] [--store <폴더>] [--adas <폴더>] [--data <폴더>] [--port 8077] [--no-open]
 ```
 
 ## 라이선스
