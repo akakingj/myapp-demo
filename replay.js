@@ -116,6 +116,8 @@ function parse(text) {
     D.hasCars = D.rows.some((r) => num(r.i1)); D.hasRpm = D.rows.some((r) => num(r.rp));
     // (0.5.0 on: the wheel's own angle; before, another figure was read in its place - then from the way the car turned)
     const v = D.version.split('.').map(Number); D.wheel = v[0] > 0 || v[1] >= 5;
+    // (1.44.1) the lines' heading: degrees as the camera sends it up to 0.4, radians in the log from 0.5.0 on; the car's way is degrees
+    D.headBy = D.wheel ? 180 / Math.PI : 1;
     return D;
 }
 function odoAt(D, t) { const x = Math.max(0, Math.min(D.rows.length - 1, t / D.every)), i = Math.floor(x), j = Math.min(i + 1, D.odo.length - 1); return D.odo[i] + (D.odo[j] - D.odo[i]) * (x - i); }
@@ -135,7 +137,7 @@ function sample(D, t) {
     known.forEach((k) => { if ((num(L) && k.y > L + 1.2) || (num(R) && k.y < R - 1.2)) lines.push(k); });
     let st = D.wheel ? mix('st') : null;
     if (!num(st)) st = v > 4 ? Math.max(-500, Math.min(500, 13 * 57.3 * Math.atan(2.85 * yaw / 57.3 / (v / 3.6)))) : 0;
-    const o = { v, yaw, st, left: !!(fl & F.left), right: !!(fl & F.right), crossed: fl & F.crossL ? 'left' : fl & F.crossR ? 'right' : null, lines, c: mix('cc') || 0, dc: mix('cd') || 0, head: mix('ch') || 0,
+    const o = { v, yaw, st, left: !!(fl & F.left), right: !!(fl & F.right), crossed: fl & F.crossL ? 'left' : fl & F.crossR ? 'right' : null, lines, c: mix('cc') || 0, dc: mix('cd') || 0, head: (mix('ch') || 0) * D.headBy,
         range: mix('rg') || 0, width: mix('w'), drawn: { c: mix('bc') || 0, dc: mix('bd') || 0, r: mix('br') || 0 }, rpm: mix('rp'), gear: num(A.ge) ? A.ge : null, light: null, signs: [], cruise: lastOf(D.cruise, t), cars: [], lead: num(A.ld) ? A.ld : null };
     const li = D.lights.find((q) => t >= q.from && t < q.to);
     if (li) {
