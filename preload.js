@@ -221,7 +221,8 @@ function fire(iface, ev, value, feedFn) {
 function eventSignals(sig) {
     if (!sig || typeof sig !== 'object' || typeof sig.watch !== 'function') return sig;
     if (wrappedSignals.has(sig)) return wrappedSignals.get(sig);
-    const w = Object.assign(Object.create(sig), {
+    // (1.43.2) defined, not assigned: an app may have its signals locked (AK Cluster ADAS 0.4.2)
+    const w = Object.create(sig, Object.getOwnPropertyDescriptors({
         watch(iface, inst, handlers, log) {
             return Promise.resolve(sig.watch(iface, inst, handlers, log)).then((res) => {
                 if (EVENT_IFACES.indexOf(iface) < 0 || !res || res.proxy) return res;
@@ -282,7 +283,7 @@ function eventSignals(sig) {
             }
             return sig.on(proxy, ev, fn, log);
         },
-    });
+    }));
     wrappedSignals.set(sig, w);
     wrappedSignals.set(w, w);          // (wrapped once: an app's ctx wrapped again gets the same)
     return w;
@@ -307,7 +308,10 @@ function roadMsg(m) {
     } catch (e) { /* an app without them */ }
 }
 /** an app's ctx with the signals above (the rest of it as it is, read through) */
-const ctxOf = (ctx) => (ctx && typeof ctx === 'object' && ctx.signals ? new Proxy(ctx, { get: (t, k) => (k === 'signals' ? eventSignals(t.signals) : t[k]) }) : ctx);
+// (1.43.2) a ctx with its signals locked: a proxy may not give others in their place, so one made from it does; any other ctx as
+// before (what the app writes on it goes to the ctx itself)
+const locked = (o, k) => { const d = Object.getOwnPropertyDescriptor(o, k); return !!d && !d.configurable && !d.writable; };
+const ctxOf = (ctx) => (ctx && typeof ctx === 'object' && ctx.signals ? locked(ctx, 'signals') ? Object.create(ctx, { signals: { value: eventSignals(ctx.signals), enumerable: true } }) : new Proxy(ctx, { get: (t, k) => (k === 'signals' ? eventSignals(t.signals) : t[k]) }) : ctx);
 function wrapFeed(mod) {
     if (!mod || typeof mod.startFeed !== 'function' || own(mod.startFeed, '__demoFeed')) return mod;
     const orig = mod.startFeed;
