@@ -22,6 +22,21 @@ const Module = require('module');
 
 const SHM = process.env.DEMO_SHM || '';
 const APP_ID = process.env.DEMO_APP || '';
+/* ---------------- (1.45.0) the drive log's clock ----------------
+   AK Cluster ADAS softens what it draws by the clock (Date.now): its road, its cars, its signs' ten seconds. So that a drive
+   replayed twice as fast is drawn as it was, and a paused one stays, its clock goes as fast as the replay does (the server's
+   VEH.rpClock: 0 paused, 1, 2, 4). Only in that app's process; what it shares with the others by the time of day (files:
+   REAL_CLOCK), and this file (RT), keep the real one. It never goes back. */
+const RT = Date.now.bind(Date);
+let clockBy = 1, clockFrom = 0, clockAt = 0;
+function clockRate(x) { if (x === clockBy || APP_ID !== 'akakingj_cluster_adas') return; const r = RT(); clockAt = clockAt + (r - clockFrom) * clockBy; clockFrom = r; clockBy = x; }
+if (APP_ID === 'akakingj_cluster_adas') {
+    clockFrom = clockAt = RT();
+    Date.now = () => Math.floor(clockAt + (RT() - clockFrom) * clockBy);
+    global.__demoRealDate = class extends Date { static now() { return RT(); } };
+    const REAL_CLOCK = /[\\/](presence|hud_here|providers|guide_page|go_page|last_on|cluster_turn|logs)\.js$/, compile = Module.prototype._compile;
+    Module.prototype._compile = function (code, file) { return compile.call(this, REAL_CLOCK.test(file) ? "'use strict';const Date=global.__demoRealDate;" + code : code, file); };
+}
 const send = (m) => { if (process.send && process.connected) { try { process.send(m); } catch (e) { /* the server is gone */ } } };
 
 /* ---------------- files: /dev/shm and /run into the demo's folder ---------------- */
@@ -65,15 +80,16 @@ const huFeed = () => { const h = emitters.find((e) => typeof e.feed === 'functio
 process.on('message', (m) => {
     if (m && (m.t === 'roadSign' || m.t === 'pos' || m.t === 'guide')) { roadMsg(m); return; }
     if (!m || m.t !== 'veh') return;
-    VEH = m.v; vehAt = Date.now();
+    VEH = m.v; vehAt = RT();
+    clockRate(typeof VEH.rpClock === 'number' ? VEH.rpClock : 1);
     const feed = huFeed();
     if (!feed) return;
     try {
         // (1.34.0) the left stalk's switches (Light IndicatorSteeringColumn / Complete, operationColumnStalks): bit 64 while
         // BC is held (Engine Config's bc_hold.js), at once when it changes and every second
         const stalk = VEH.keys && VEH.keys.bc ? 64 : 0;
-        if (stalk !== stalkSent || Date.now() - stalkAt > 1000) {
-            stalkSent = stalk; stalkAt = Date.now();
+        if (stalk !== stalkSent || RT() - stalkAt > 1000) {
+            stalkSent = stalk; stalkAt = RT();
             feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: stalk });
             feed('de.bmw.body.Light', 'IndicatorSteeringColumnComplete', { operationColumnStalks: stalk });
         }
@@ -81,7 +97,7 @@ process.on('message', (m) => {
         if (typeof VEH.boostActual === 'number') feed('de.bmw.infotainment.drivingexcitement.FES', 'statusSwitchDriveDynamicSport2', { displayBoostPressure: Math.max(0, Math.min(253, Math.round(VEH.boostActual * 100))) });
         // the turn signals (Light.StatusFunctionsIndicators / 2: Cluster Info's and Redline's HUD arrows, Ambient config) and
         // day / night (the light sensor): as the car hands them over, by name; when they change, and every second
-        const key = VEH.indicator + '|' + VEH.night, now = Date.now();
+        const key = VEH.indicator + '|' + VEH.night, now = RT();
         if (key !== lightKey || now - lightAt > 1000) {
             lightKey = key; lightAt = now;
             const L = IND[VEH.indicator] || IND.off;
@@ -99,7 +115,7 @@ process.on('message', (m) => {
     } catch (e) { /* an app without it */ }
     // (1.41.0) the car's state goes at once when it changes
     if (VEH.pwr !== pwrSent) { pwrSent = VEH.pwr; slowAt = 0; }
-    try { if (Date.now() - slowAt >= 1000) { slowAt = Date.now(); slowSignals(feed, VEH); } } catch (e) { /* an app without them */ }
+    try { if (RT() - slowAt >= 1000) { slowAt = RT(); slowSignals(feed, VEH); } } catch (e) { /* an app without them */ }
     try { songSignals(feed, VEH.song); } catch (e) { /* an app without it */ }
     if (VEH.rp) { try { logRoad(VEH.rp); } catch (e) { /* another version of the app */ } }
     try { parkSignals(feed, VEH.park); } catch (e) { /* an app without them */ }
@@ -115,7 +131,7 @@ let lampSent = null, lampAt = 0;
 setInterval(() => {
     const feed = VEH && fresh() ? huFeed() : null;
     if (!feed) return;
-    const ind = LAMP[VEH.indicator], now = Date.now();
+    const ind = LAMP[VEH.indicator], now = RT();
     const lit = !!ind && ((now - (VEH.indAt || 0)) % LAMP_PERIOD + LAMP_PERIOD) % LAMP_PERIOD < LAMP_ON;
     const v = lit ? ind : 'BLINKER_AUS';
     if (v === lampSent && now - lampAt < 1000) return;
@@ -162,8 +178,8 @@ const PDC_IF = 'de.bmw.dass.ParkDistanceInformation';
 let pdcAt = 0, pdcWas = false;
 function parkSignals(feed, p) {
     if (!p && !pdcWas) return;
-    if (p && Date.now() - pdcAt < 100) return;
-    pdcAt = Date.now(); pdcWas = !!p;
+    if (p && RT() - pdcAt < 100) return;
+    pdcAt = RT(); pdcWas = !!p;
     const none = [255, 255, 255, 255, 255, 255, 255, 255];
     fire(PDC_IF, 'RearDistanceNotificationPDC2', p ? p.rear : none, feed);
     fire(PDC_IF, 'FrontDistanceNotificationPDC2', p ? p.front : none, feed);
@@ -172,15 +188,17 @@ function parkSignals(feed, p) {
    on the cluster now - the two lines of our lane, by the app's own view, looked at only - and how far aside each is 35 m on */
 let overAt = 0;
 function logRoad(b) {
-    if (!b || Date.now() - overAt < 100) return;
-    overAt = Date.now();
+    if (!b || RT() - overAt < 100) return;
+    overAt = RT();
     const k = Object.keys(require.cache).find((f) => /akakingj_cluster_adas[\\/].*layout_adas\.js$/.test(f)), m = k && require.cache[k].exports;
     const s = m && typeof m.lastScene === 'function' ? m.lastScene() : null;
     if (!s || !s.V || !s.st || !s.shape || typeof s.V.at !== 'function' || Date.now() - s.at > 1000) return;
     const road = (c, dc, r) => (x) => { if (!(x > 0)) return 0; const q = Math.min(x, Math.max(1, r)); return q * q * (c / 2 + q * dc / 6) + (x - q) * (c * q + dc * q * q / 2); };
     const own = s.V.bend, was = road(b.c, b.dc, b.r), lines = [1.75, -1.75].map(() => []);
     try { s.V.bend = was; [1.75, -1.75].forEach((y, i) => { for (let x = 1; x <= 70; x += x < 12 ? 1 : 3) { const p = s.V.at(x, y, 0, s.st.camY); if (p.d > 1 && p.y > 0 && p.y < 646 && p.x > -200 && p.x < 2120) lines[i].push([Math.round(p.x), Math.round(p.y)]); } }); } finally { s.V.bend = own; }
-    send({ t: 'rpOver', lines, was: Math.round(was(35) * 10) / 10, now: Math.round((s.shape.at ? s.shape.at(35) : 0) * 10) / 10 });
+    // (1.45.0: 10, 35 and 50 m on, and of which moment of the log)
+    const far = (f) => [10, 35, 50].map((x) => Math.round(f(x) * 100) / 100);
+    send({ t: 'rpOver', lines, at: b.t, warm: b.warm, was: far(was), now: far((x) => (s.shape.at ? s.shape.at(x) : 0)) });
 }
 function adasSignals(feed, w) {
     try { laneSignals(feed, w && w.lanes); } catch (e) { /* an app without them */ }
@@ -306,10 +324,21 @@ function eventSignals(sig) {
 }
 /* (1.17.0) the road (demo/road.js): a sign the camera passed (its one event), the car's position (Positioning
    currentLocation, degrees, once a second: kept nowhere here, handed on as it comes) */
+/* (1.45.0) an app keeps a sign it read for a while (its road_signs.js: ten seconds, no passing for its zone). In a replay the log says
+   when one went: the keepers the app made are made anew then (m.fresh). The app's file stays as it is */
+const signKeepers = [];
+function keepersOf(mod) {
+    const o = {};
+    ['makeTracker', 'makeZone'].forEach((n) => {
+        if (typeof mod[n] !== 'function') return;
+        o[n] = (...a) => { let k = mod[n](...a); const w = {}; Object.keys(k).forEach((f) => { w[f] = typeof k[f] === 'function' ? (...b) => k[f](...b) : k[f]; }); signKeepers.push(() => { k = mod[n](...a); }); return w; };
+    });
+    return Object.assign({}, mod, o);
+}
 function roadMsg(m) {
     const feed = huFeed();
     try {
-        if (m.t === 'roadSign') fire(CAM_IF, CAM_EV, m.v, feed);
+        if (m.t === 'roadSign') { if (m.fresh) signKeepers.forEach((k) => k()); if (m.v) fire(CAM_IF, CAM_EV, m.v, feed); }
         // ((1.19.0) BMW's route's speed camera: its guidance active, the camera as its conclusive dart)
         else if (m.t === 'guide' && m.g) {
             const was = NAV.on;
@@ -350,7 +379,7 @@ function coverOf(n) {
     return covers[n];
 }
 function songSignals(feed, s) {
-    const now = Date.now(), key = s ? s.n + s.title : '';
+    const now = RT(), key = s ? s.n + s.title : '';
     if (key !== songKey) { songKey = key; songMeta = songTick = songArt = 0; }
     const id = s ? s.n : 0;
     if (now - songMeta >= 3000) {
@@ -458,7 +487,7 @@ function slowSignals(feed, v) {
     if (lim) fire('de.bmw.dass.TrafficSignRecognition', 'TrafficSignRecognition', { presentClassLimitSpeed: lim, nextClassLimitSpeed: 254, countryCodingTrafficSign: 7 }, feed);
     if (num(v.soc)) feed('de.bmw.infotainment.drivingexcitement.Efficiencytainment2', 'statusChargeOfBatteryHybrid', { displayChargingConditionHighVoltageStorage: Math.max(0, Math.min(100, Math.round(v.soc))) });
 }
-const fresh = () => VEH && Date.now() - vehAt < 3000;
+const fresh = () => VEH && RT() - vehAt < 3000;
 const CORE = ['rpm', 'speed', 'gear', 'gLong', 'gLat', 'coolant', 'oil', 'torque', 'throttle'];
 
 function panelSim(RealSim) {
@@ -733,10 +762,10 @@ const Sidecam = (() => {
     };
     const say = (m) => { if (sock) try { sock.push(JSON.stringify(m) + '\n'); } catch (e) { /* closed */ } };
     function check() {
-        if (show && Date.now() - showAt > (Number(show.lease) || 1500) + 300) show = null;     // (the lease ran out)
+        if (show && RT() - showAt > (Number(show.lease) || 1500) + 300) show = null;     // (the lease ran out)
         const st = stateNow(), pic = st.shown ? { camera: show.camera, box: show.box, zoom: show.zoom, across: show.across, down: show.down, mirror: !!show.mirror } : null;
         const key = JSON.stringify(pic);
-        if (key !== sentKey || (pic && Date.now() - sentAt > 1000)) { sentKey = key; sentAt = Date.now(); send({ t: 'sidecam', show: pic }); }   // (renewed: the server drops it after 3 s)
+        if (key !== sentKey || (pic && RT() - sentAt > 1000)) { sentKey = key; sentAt = RT(); send({ t: 'sidecam', show: pic }); }   // (renewed: the server drops it after 3 s)
         say({ v: 1, state: st });
     }
     function line(l) {
@@ -744,7 +773,7 @@ const Sidecam = (() => {
         try { m = JSON.parse(l); } catch (e) { return; }
         if (!m || typeof m !== 'object') return;
         if (m.op === 'hello') say({ v: 1, version: 'demo', state: stateNow() });
-        else if (m.op === 'show' && (m.camera === 'left' || m.camera === 'right')) { show = m; showAt = Date.now(); check(); }
+        else if (m.op === 'show' && (m.camera === 'left' || m.camera === 'right')) { show = m; showAt = RT(); check(); }
         else if (m.op === 'hide') { show = null; check(); }
     }
     function connect() {
@@ -855,6 +884,7 @@ const ours = function (request, parent, isMain) {
     if (base === 'sim.js' && dir === 'kit' && typeof mod === 'function') return swap(mod, panelSim);
     if (base === 'cluster_render_client.js' && mod && typeof mod.ClusterRender === 'function') return swap(mod, demoRender);
     if (base === 'data.js' && mod && typeof mod.startData === 'function') return swap(mod, wrapData);
+    if (base === 'road_signs.js' && mod && typeof mod.makeTracker === 'function') return swap(mod, keepersOf);      // (1.45.0)
     if (base === 'adas_feed.js' && mod && typeof mod.startFeed === 'function') return swap(mod, wrapFeed);
     if (base === 'readonly-diag.js' && ID8 && mod && typeof mod.ReadOnlyDiag === 'function') return swap(mod, demoDiag);
     if (base === 'diag.js' && AMB && mod && typeof mod.Diag === 'function') return swap(mod, demoBdc);

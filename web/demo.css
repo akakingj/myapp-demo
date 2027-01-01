@@ -792,7 +792,41 @@ body.pwr-sleep #cluster .lcd, body.pwr-sleep #glPanel, body.pwr-sleep #glMap, bo
 #rpOff { color: #ffb066; font-size: 13px; }
 #rpTime { font-variant-numeric: tabular-nums; font-size: 15px; margin-right: 6px; }
 #rpGraph { width: 100%; height: 110px; touch-action: none; cursor: pointer; }
-#rpBar .rpFoot { font-size: 12px; }
 body.rp { padding-bottom: calc(var(--rp-h, 230px) + 14px); }
 body.rp.presentation #cCockpit { display: none; }
 body.rp #legend { display: none; }
+
+/* (1.45.0) the drive log's own screen: the cluster large, this moment's figures at the right, the bar over the page's whole width */
+#rpHead { flex: none; align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 7px 12px; border: 1px solid #344453; border-radius: 10px; background: #121b25; font-size: 13px; }
+#rpHead .sp { flex: 1; }
+#rpOpen { min-height: 32px; padding: 4px 12px; border: 1px solid #4b8fd6; border-radius: 8px; background: #2868aa; color: #fff; font-size: 13px; cursor: pointer; }
+#rpPanel { position: fixed; right: 20px; top: var(--rp-top, 130px); bottom: calc(var(--rp-h, 0px) + 24px); width: 330px; overflow: auto; padding: 12px 15px; border: 1px solid #344453; border-radius: 10px; background: #121b25; }
+body.rpview #grid { margin-left: 0 !important; margin-right: auto !important; align-self: flex-start; }
+body.rpview #legend { display: none; }
+body.rpview #rpBar { width: calc(100vw - 40px); }
+#rpPanel h3 { margin: 0 0 6px; font-size: 14px; } #rpPanel h3 .dim { font-weight: 400; font-size: 11px; }
+#rpPanel p { margin: 8px 0 0; font-size: 12px; line-height: 1.5; } #rpPanel code { font-size: 11px; overflow-wrap: anywhere; }
+.rpFact { display: flex; align-items: center; gap: 8px; min-height: 27px; font-size: 13px; }
+.rpFact > span:first-child { color: #9bacba; flex: 1; white-space: nowrap; } .rpFact b { font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; }
+.rpFact em { flex: none; width: 38px; padding: 1px 0; border-radius: 6px; font: 600 11px/17px inherit; font-style: normal; font-size: 11px; text-align: center; color: #fff; background: #3f8f6a; }
+.rpFact em.est { background: #a5742a; } .rpFact em.none { background: #545e6c; } .rpFact.none b { color: #7d8896; }
+#rpKey { padding-bottom: 10px; margin-bottom: 10px !important; border-bottom: 1px solid #2c3a49; }
+#rpDiff { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+#rpDiff th { font-weight: 400; color: #9bacba; text-align: right; padding: 3px 0; } #rpDiff td { text-align: right; padding: 3px 0; white-space: nowrap; } #rpDiff tbody th { text-align: left; }
+#rpDiff tr:nth-child(1) td { color: #ffb066; } #rpDiff tr:nth-child(3) td { font-weight: 700; color: #7cc4ff; } #rpDiff tr:nth-child(3) td.far { color: #ffb066; } #rpDiff td.out { opacity: .45; }
+#rpKey i { display: inline-block; width: 24px; height: 0; margin: 0 5px 3px 0; border-top: 3px dashed #ff9a3c; } #rpKey i.now { border-top: 4px solid #98a2ae; margin-left: 10px; }
+#rpFor { font-size: 12px; color: #8fd9b0; margin: 0 4px; } #rpFor.look { color: #ffb066; }
+#rpKinds button i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; } #rpKinds button:not(.on) { opacity: .55; }
+body.rpview #rpGraph { height: 168px; }
+body.rpview #rpOff { display: none; }
+body.narrow.rpview #rpPanel { position: static; width: auto; align-self: stretch; flex: none; }
+body.narrow.rpview #grid { margin: 0 !important; align-self: stretch; }
+/* (in the other views the bar is what it was: play, the graph, the moments that went wrong) */
+body:not(.rpview) #rpMarks, body:not(.rpview) #rpBar .rpAb { display: none; }
+body.narrow.rpview { padding-bottom: 0; }
+body.narrow.rpview #rpBar { position: static; transform: none; width: auto; margin: 0 10px 12px; flex: none; }
+body.narrow.rpview #main { min-height: 0; }
+@media (max-height: 800px) {
+  .rpFact { min-height: 22px; } #rpPanel { padding: 8px 13px; } #rpPanel p { margin-top: 4px; }
+  body.rpview #rpGraph { height: 120px; } body.rpview:not(.narrow) #rpBar { flex-flow: row wrap; gap: 6px 18px; } body.rpview:not(.narrow) #rpBar > .rpRow:first-child { width: 100%; }
+}

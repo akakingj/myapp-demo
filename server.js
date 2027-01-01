@@ -40,7 +40,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync, fork, exec } = require('child_process');
 
-const DEMO_VERSION = '1.44.2';
+const DEMO_VERSION = '1.45.0';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (k) => { const i = args.indexOf(k); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -1199,10 +1199,12 @@ function sendSign(type, side, x) {
     Road.last = { type, name: signName(type), side, x, at: Date.now() };
 }
 /* (1.17.1) several signs in one event (the panel's 여러 장 함께), each where it was chosen */
-function sendSigns(list) {
+/** (1.45.0) fresh: in place of those the apps still keep (the drive log's); none: those go */
+function sendSigns(list, fresh) {
     const v = ROAD.signsEvent(list), got = v.trafficSignRecognition.trafficSign;
+    if (!got.length && !fresh) return;
+    children().forEach((c) => { try { c.send({ t: 'roadSign', v: got.length ? v : null, fresh: !!fresh }); } catch (e) { /* gone */ } });
     if (!got.length) return;
-    children().forEach((c) => { try { c.send({ t: 'roadSign', v }); } catch (e) { /* gone */ } });
     Road.last = { list: got.map((s, i) => ({ type: s.type, name: signName(s.type), side: list.find((l) => l.type === s.type).side, x: s.location.x })), at: Date.now() };
 }
 function roadOp(m) {
@@ -1493,7 +1495,8 @@ function vehOut() {
         // (AUTO H on the console: on, and holding the car while it stands - demo/preload.js sends it as the car's StandStillFunction)
         autoHold: (Veh.extra.tt || {}).autoH ? (v.speed < 1 ? 2 : 1) : 0,
         // (1.16.0) what the front camera sees now (demo/adas.js): demo/preload.js sends it as the camera's events
-        rp: Rp.on && Rp.cmp && Rp.s ? Rp.s.drawn : null,                       // (1.44.0)
+        rpClock: Rp.on ? rpSpeed() : 1,                                    // (1.45.0) how fast the log's time goes
+        rp: Rp.on && Rp.s ? Object.assign({ t: Rp.t, warm: !!Rp.warm }, Rp.s.drawn) : null,                       // (1.44.0)
         park: parkNow(), adas: Veh.world || ADAS.world(Veh.extra.adas, Date.now()),
         tyres: { p: { FL: P - 0.02, FR: P, RL: P + 0.1, RR: P + 0.08 }, t: { FL: T - 1, FR: T, RL: T + 2, RR: T + 1 } },
     });
@@ -1653,23 +1656,41 @@ function adasUp() {
    A log file of AK Cluster ADAS opened in the page is driven again: its speed, its way, the lines, the light, the signs and
    the cruise control go to every app as the car's own signals, and the app draws the road anew. What the demo's car was
    doing comes back when the replay is closed, or when something else takes the car. The file is kept in memory only. */
-const Rp = { D: null, name: '', t: 0, rate: 1, play: false, on: false, cmp: true, s: null, keep: null, n: 0, was: null, signAt: 0, signs: '' };
-const RP_SIGN = { children: 'DS_CHILDREN', give_way: 'GIVE_WAY', no_stopping: 'NO_STANDING_ANYTIME', no_entry: 'NO_ENTRY', bump: 'DS_ONE_BUMP', crossing: 'DS_PEDESTRIAN_CROSSING', road_works: 'DS_ROAD_WORKS', stop: 'STOP_SIGN' };
-const rpNow = () => (Rp.D ? { at: Math.round(Rp.t * 10) / 10, play: Rp.play, rate: Rp.rate, cmp: Rp.cmp, on: Rp.on } : null);
+const Rp = { D: null, name: '', t: 0, rate: 1, play: false, on: false, cmp: true, s: null, keep: null, n: 0, was: null, signAt: 0, signs: '', warm: null, last: 0, now: null, ab: { a: null, b: null, on: false } };
+// the signs by the names the app's log has them under (its road_signs.js artOf)
+const RP_SIGN = { children: 'DS_CHILDREN', give_way: 'GIVE_WAY', no_stopping: 'NO_STANDING_ANYTIME', no_entry: 'NO_ENTRY', bump: 'DS_ONE_BUMP', crossing: 'DS_PEDESTRIAN_CROSSING', road_works: 'DS_ROAD_WORKS', stop: 'STOP_SIGN',
+    speed_hump: 'DS_ONE_BUMP', crosswalk: 'DS_PEDESTRIAN_CROSSING', crossroad: 'DS_CROSS_ROAD', curve_left: 'DS_BEND_LEFT', curve_right: 'DS_BEND_RIGHT', double_bend_left: 'DS_DOUBLE_BEND_LEFT_FIRST', junction_left: 'DS_ROAD_FROM_LEFT__DEGREE',
+    junction_right: 'DS_ROAD_FROM_RIGHT__DEGREE', narrow_both: 'DS_ROAD_NARROW_BOTH_SIDES', traffic_lights: 'DS_TRAFFIC_LIGHT', slippery: 'DS_SPLIPPERY_ROAD', wild_animal: 'DS_ANIMAL_CROSSING', downhill: 'DS_RIGHT_DOWNWARDS', uphill: 'DS_RIGHT_UPWARDS',
+    railway: 'DS_TRAIN_CROSS', two_way: 'DS_TWO_WAY_TRAFFIC', bicycle: 'DS_BYCICLE_CROSSING', riverside: 'DS_RIVER_BANK', priority_road: 'DS_CROSS_ROAD_SMALL_ROAD', aircraft: 'DS_LOW_FLYING_AIRCRAFT', no_cars: 'VEHICLES_PROHIBITED',
+    no_through: 'ALL_VEHICLES_PROHIBITED', roundabout: 'ROUNDABOUT_SIGN', no_passing: 'NO_PASSING_SIGN' };
+/* (@V) a jump starts WARM_S before the moment asked for and runs there WARM_X as fast: the app works its road out of the seconds
+   before, and what it still had of another moment is gone by then. How fast the log's time goes now: 0 paused */
+const WARM_S = 5, WARM_X = 4;
+const rpSpeed = () => (!Rp.on || !Rp.play ? 0 : Rp.warm ? WARM_X : Rp.rate);
+const rpNow = () => (Rp.D ? { at: Math.round((Rp.warm ? Rp.warm.to : Rp.t) * 10) / 10, play: Rp.warm ? Rp.warm.play : Rp.play, warm: !!Rp.warm, rate: Rp.rate, cmp: Rp.cmp, on: Rp.on, ab: Rp.ab, now: Rp.now } : null);
+function rpSeek(at, play) {
+    rpTake();
+    at = Math.max(0, Math.min(Rp.D.dur, at));
+    Rp.warm = { to: at, play }; Rp.t = at - WARM_S; Rp.play = true;
+    Rp.was = null; Rp.cross = null; Rp.signs = ''; Veh.v.gLong = 0;
+    sendSigns([], true);
+}
+const rpChild = () => { const id = 'akakingj_cluster_adas', b = Bg.get(id); return App.childId === id && App.child ? App.child : b && b.child; };
 function rpTake() {
     if (Rp.on) return;
     goEnd();
     if (Pwr.s !== 'on') pwrNow();
     const x = Veh.extra;
     Rp.keep = { mode: Veh.mode, v: Object.assign({}, Veh.v), x: { indicator: x.indicator, limit: x.limit, assist: x.assist, assistGap: x.assistGap } };
-    Rp.on = true; Rp.was = null; Rp.signs = '';
+    Rp.on = true; Rp.was = null; Rp.signs = ''; Rp.last = 0;
     adasUp();
 }
 /** the demo's own car again; the log stays open */
 function rpHold() {
     if (!Rp.on) return;
     const k = Rp.keep;
-    Rp.on = Rp.play = false; Rp.s = null; Rp.keep = null;
+    Rp.on = Rp.play = false; Rp.s = Rp.now = Rp.keep = Rp.warm = null;
+    sendSigns([], true);
     Veh.mode = k.mode; Object.assign(Veh.v, k.v); Object.assign(Veh.extra, k.x);
     if (Veh.mode === 'auto') Veh.auto = { phase: 'idle', t: 0 };
 }
@@ -1679,31 +1700,44 @@ function rpCmd(ws, m) {
         try { D = REPLAY.parse(m.text); } catch (e) { ws.send({ t: 'rpInfo', error: e.message }); return; }
         if (!REG.akakingj_cluster_adas) { ws.send({ t: 'rpInfo', error: 'AK Cluster ADAS 앱이 없어 재생할 수 없습니다.' }); return; }
         rpHold();
-        Object.assign(Rp, { D, name: String(m.name || '').slice(0, 80), t: 0, rate: 1, play: true });
-        rpTake(); Rp.play = true;
+        Object.assign(Rp, { D, name: String(m.name || '').slice(0, 80), t: 0, rate: 1, ab: { a: null, b: null, on: false } });
+        rpSeek(0, true);
         toPages(rpInfo());
         appLog('info', 'demo: a drive log opened, ' + Math.round(D.dur) + ' s');
     } else if (!Rp.D) return;
-    else if (m.op === 'play') { if (Rp.t >= Rp.D.dur) Rp.t = 0; rpTake(); Rp.play = true; }
-    else if (m.op === 'pause') Rp.play = false;
-    else if (m.op === 'seek' && isFinite(Number(m.at))) { Rp.t = Math.max(0, Math.min(Rp.D.dur, Number(m.at))); rpTake(); if (m.play) Rp.play = true; }
+    else if (m.op === 'play') { if (Rp.warm) Rp.warm.play = true; else if (Rp.t >= Rp.D.dur) rpSeek(0, true); else if (!Rp.on) rpSeek(Rp.t, true); else Rp.play = true; }
+    else if (m.op === 'pause') { if (Rp.warm) Rp.warm.play = false; else Rp.play = false; }
+    else if (m.op === 'seek' && isFinite(Number(m.at))) rpSeek(Number(m.at), m.play === true || (Rp.warm ? Rp.warm.play : Rp.play));
     else if (m.op === 'rate' && [0.5, 1, 2, 4].indexOf(m.v) >= 0) Rp.rate = m.v;
     else if (m.op === 'cmp') Rp.cmp = m.v === true;
+    // (1.45.0) a stretch driven again and again, from A to B; asked for with no points: five seconds each way
+    else if (m.op === 'ab') {
+        const q = Rp.ab, at = Rp.warm ? Rp.warm.to : Rp.t, D = Rp.D.dur;
+        if (m.set === 'a') { q.a = at; if (q.b !== null && q.b < q.a + 1) q.b = null; } else if (m.set === 'b') { q.b = at; if (q.a !== null && q.a > q.b - 1) q.a = null; }
+        else if (m.set === 'off') Rp.ab = { a: null, b: null, on: false };
+        else if (m.set === 'loop') { if (q.on) q.on = false; else { if (q.a === null) q.a = Math.max(0, (q.b === null ? at : q.b) - 5); if (q.b === null) q.b = Math.min(D, Math.max(at, q.a) + 5); if (q.b - q.a < 1) q.a = Math.max(0, q.b - 5); q.on = true; rpSeek(q.a, true); } }
+        if (q.a === null || q.b === null) q.on = false;
+    }
     else if (m.op === 'close') { rpHold(); Rp.D = null; toPages(rpInfo()); }
     toPages(vehMsg());
 }
 const rpInfo = () => ({ t: 'rpInfo', name: Rp.name, info: Rp.D ? REPLAY.info(Rp.D) : null });
-function rpStep(dt, now) {
+function rpStep(now) {
     if (!Rp.on) return;
-    if (Rp.play) { Rp.t += dt * Rp.rate; if (Rp.t >= Rp.D.dur) { Rp.t = Rp.D.dur; Rp.play = false; } }
-    const s = Rp.s = REPLAY.sample(Rp.D, Rp.t), still = !Rp.play, d = Veh.v, kmh = s.v, was = Rp.was;
+    const dt = Rp.last ? Math.min(0.2, (now - Rp.last) / 1000) : 0, by = rpSpeed();
+    Rp.last = now;
+    Rp.t += dt * by;
+    if (Rp.warm) { if (Rp.t >= Rp.warm.to) { Rp.t = Rp.warm.to; Rp.play = Rp.warm.play; Rp.warm = null; } } else if (Rp.play && Rp.ab.on && Rp.t >= Rp.ab.b && Rp.t - dt * by < Rp.ab.b + 0.5) rpSeek(Rp.ab.a, true);
+    else if (Rp.play && Rp.t >= Rp.D.dur) { Rp.t = Rp.D.dur; Rp.play = false; }
+    const s = Rp.s = REPLAY.sample(Rp.D, Rp.t), still = !by, d = Veh.v, kmh = s.v, was = Rp.was;
     // (the log of an app without them: the gear and the rpm an easy drive has at that speed)
     let g = s.gear, rpm = s.rpm;
     if (!(g >= 1)) { g = 1; while (g < 8 && kmh / KMH_PER_1000[g + 1] * 1000 > 1350) g++; }
-    if (!(rpm > 0)) rpm = Math.max(800, kmh / KMH_PER_1000[g] * 1000);
-    const acc = was && !still && now > was.at ? Math.max(-9, Math.min(9, (kmh - was.v) / 3.6 / ((now - was.at) / 1000 * Rp.rate))) / 9.81 : 0;
+    const rpmWas = typeof rpm === 'number';                      // (1.45.0: a 0 in the log is an engine standing, not a missing one)
+    if (!rpmWas) rpm = Math.max(800, kmh / KMH_PER_1000[g] * 1000);
+    const acc = was && !still && now > was.at ? Math.max(-9, Math.min(9, (kmh - was.v) / 3.6 / ((now - was.at) / 1000 * by))) / 9.81 : 0;
     Veh.mode = 'manual';
-    Object.assign(d, { stage: 'D', gear: g, speed: kmh, rpm: Math.round(rpm), yaw: s.yaw, steer: Math.round(s.st * 10) / 10, gLat: Math.round(kmh / 3.6 * s.yaw / 57.3 / 9.81 * 100) / 100, gLong: Math.round((d.gLong * 0.8 + acc * 0.2) * 100) / 100 });
+    Object.assign(d, { stage: 'D', gear: g, speed: kmh, rpm: Math.round(rpm), yaw: s.yaw, steer: Math.round(s.st * 10) / 10, gLat: Math.round(kmh / 3.6 * s.yaw / 57.3 / 9.81 * 100) / 100, gLong: still ? d.gLong : Math.round((d.gLong * 0.8 + acc * 0.2) * 1000) / 1000 });
     Rp.was = { v: kmh, at: now };
     const x = Veh.extra, c = s.cruise, ind = s.left ? 'left' : s.right ? 'right' : 'off';
     if (x.indicator !== ind) { x.indicator = ind; Veh.indAt = ind === 'off' ? 0 : now; }
@@ -1715,11 +1749,21 @@ function rpStep(dt, now) {
     Veh.world = { objs, light: li ? li.colour : 'none', arrow: !!(li && li.arrow), lead: objs.some((o) => o.id === s.lead) ? s.lead : null, stw: c && c.on && /^(green|yellow|red)$/.test(c.wheel) ? c.wheel : 'off',
         lightX: li ? Math.min(252, Math.round(li.m / 0.5)) : undefined, lightId: li ? li.id : undefined,
         lanes: L.length ? { mode: 'log', log: true, c: s.c, dc: s.dc, head: s.head, range: s.range || 30, p: 0, bounds: L.map((q) => q.y), kinds: L.map((q) => q.type), yellow: L.map((q) => q.yellow), n: Rp.n, dir: s.crossed, width: s.width || 3.2 } : null };
-    // (the signs: as they come, and every 2 s while they stand, as the camera reads them)
-    const key = s.signs.join();
-    if (key && !still && (key !== Rp.signs || now - Rp.signAt > 2000)) { const q = s.signs.map((n) => RP_SIGN[n]).filter((n) => n && ROAD.TYPES.indexOf(n) >= 0); if (q.length) sendSigns(q.slice(0, 3).map((type) => ({ type, side: 'right', x: 30 }))); Rp.signAt = now; }
+    // (the signs: in place of those before as the log has them, none when it has none - 1.45.0 -, and every 2 s while they stand)
+    const key = s.signs.join(), other = key !== Rp.signs;
+    if (other || (key && now - Rp.signAt > 2000)) { const q = s.signs.map((n) => RP_SIGN[n]).filter((n) => n && ROAD.TYPES.indexOf(n) >= 0); sendSigns(q.slice(0, 3).map((type) => ({ type, side: 'right', x: 30 })), other); Rp.signAt = now; }
     Rp.signs = key;
+    // (1.45.0) this moment's figures for the page: how: 'log' as recorded, 'est' worked out from others, 'none' not in this log
+    const how = (x) => (x ? 'log' : 'est');
+    Rp.now = { v: kmh, rpm: Math.round(rpm), rpmHow: how(rpmWas), gear: g, gearHow: how(s.gear >= 1), st: Math.round(s.st), stHow: how(Rp.D.wheel), cruise: c ? { on: c.on, set: c.set, bars: c.bars, wheel: c.wheel } : null, cars: Rp.D.hasCars ? s.cars.length : null,
+        lead: (s.cars.find((o) => o.id === s.lead) || {}).x || null, lines: L.length, range: s.seen ? Math.round(s.range) : null, light: li ? { colour: li.colour, arrow: li.arrow, m: Math.round(li.m) } : null, signs: s.signs, guide: s.guide, ind, step: s.step };
 }
+/* (1.45.0) faster than the clock: as many steps, and as many looks of the camera for AK Cluster ADAS, in a second of the log as at 1x */
+(function rpFast() {
+    const by = rpSpeed();
+    if (by > 1) { rpStep(Date.now()); vehSendTo(rpChild()); }
+    setTimeout(rpFast, by > 1 ? 50 / by : 50).unref();
+})();
 /* (1.43.0) the traffic light comes nearer as the car drives: its distance (m) goes down by the speed; passed, the next one
    (another ID) is LIGHT_GAP m on. Standing, it stays. The camera sees it from 120 m (0.5 m a unit, 255 none). In the
    automatic scene a light the moving car is about to pass is green. The departure tests' light: 30 m, as it was. */
@@ -1788,10 +1832,10 @@ setInterval(() => {
     pwrStep(now);
     if (Veh.mode === 'auto') stepAuto(dt);
     goStep(now);
-    Veh.world = lightStep(demoAccWorld(ADAS.world(Veh.extra.adas, now), dt), dt);
+    if (!Rp.on) Veh.world = lightStep(demoAccWorld(ADAS.world(Veh.extra.adas, now), dt), dt);
     parkStep(dt);
     roadStep(dt, now);
-    rpStep(dt, now);
+    if (!(rpSpeed() > 1)) rpStep(now);
     vehSend();
     if (pages.size && now - vehPage >= 100) { vehPage = now; toPages(vehMsg()); }
     const keep = JSON.stringify({ mode: Veh.mode, v: Veh.mode === 'manual' ? Veh.v : undefined, extra: Veh.extra });

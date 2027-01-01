@@ -15,7 +15,9 @@
 // how many steps to one
 const SCALE = { v: 2, yaw: 10, st: 1, cc: 1e4, cd: 1e6, cl: 1e4, cr: 1e4, ch: 1e3, rg: 1, yl: 20, yr: 20, pl: 20, pr: 20, w: 20, la: 0.02, fl: 1, bc: 1e4, bd: 1e6, br: 1,
     // (asked of the app: the cars the camera sees, four places; the engine and the gear)
-    rp: 0.02, ge: 1, ld: 1 };
+    rp: 0.02, ge: 1, ld: 1,
+    // (1.45.0) the directions' next turn: m ahead, which way (degrees, + left), its kind
+    gd: 1, ga: 1, gk: 1 };
 const SLOTS = [1, 2, 3, 4];
 SLOTS.forEach((n) => { SCALE['i' + n] = 1; SCALE['k' + n] = 1; SCALE['x' + n] = 5; SCALE['y' + n] = 10; SCALE['m' + n] = 1; });
 const KIND = ['', 'sedan', 'truck', 'bike', 'cyclist', 'pedestrian'], MOVE = ['', 'same', 'oncoming', 'stopped', 'parked'];
@@ -167,6 +169,8 @@ function sample(D, t) {
         const m = q.m - (went - q.at); if (m > 2 && c.colour) o.light = { colour: c.colour, arrow: c.arrow, m, id: 4 + (D.lights.indexOf(li) * 7 + k) % 55 };
     }
     const s = lastOf(D.signs, t); if (s) o.signs = s.l;
+    // (1.45.0) what the log had of it: a row a second or five of them (between two it is drawn on), and what it never had
+    o.step = p ? D.fine : D.every; o.seen = num(A.rg); o.guide = num(A.gd) ? { m: mix('gd'), deg: num(A.ga) ? A.ga : null, kind: A.gk || 0 } : null;
     SLOTS.forEach((n) => {
         if (!num(A['i' + n]) || !num(A['x' + n]) || !num(A['y' + n])) return;
         const same = A['i' + n] === B['i' + n], z = (k) => (same ? mix(k + n) : A[k + n]);
@@ -174,6 +178,16 @@ function sample(D, t) {
     });
     return o;
 }
-const info = (D) => ({ version: D.version, began: D.began, dur: D.dur, every: D.every, km: Math.round(D.odo[D.odo.length - 1] / 10) / 100, v: D.rows.map((r) => r.v || 0), hasCars: D.hasCars, hasRpm: D.hasRpm,
+/* (1.45.0) the moments of the drive the page can mark and jump to: [{ k, t }], a few seconds apart of a kind */
+function eventsOf(D) {
+    const out = [], put = (k, t) => { if (t >= 0 && t <= D.dur && !out.some((e) => e.k === k && Math.abs(e.t - t) < 3)) out.push({ k, t: Math.round(t * 10) / 10 }); };
+    D.parts.forEach((p) => put(p.why === 'turn' ? 'turn' : 'bend', p.at));
+    D.rows.forEach((r, i) => { const a = (r.fl || 0) & (F.crossL | F.crossR), b = i ? (D.rows[i - 1].fl || 0) & (F.crossL | F.crossR) : 0; if (a && a !== b) put('lane', i * D.every); });
+    D.lights.forEach((l) => put('light', l.from));
+    let was = ''; D.signs.forEach((s) => { if (s.l.some((n) => was.split(',').indexOf(n) < 0)) put('sign', s.t); was = s.l.join(); });
+    let on = null; D.cruise.forEach((c) => { if (c.on !== on) { if (on !== null || c.on) put('cruise', c.t); on = c.on; } });
+    return out.sort((a, b) => a.t - b.t);
+}
+const info = (D) => ({ events: eventsOf(D),  version: D.version, began: D.began, dur: D.dur, every: D.every, km: Math.round(D.odo[D.odo.length - 1] / 10) / 100, v: D.rows.map((r) => r.v || 0), hasCars: D.hasCars, hasRpm: D.hasRpm,
     parts: D.parts.map((p) => ({ why: p.why, at: p.at, from: Math.max(0, p.from), off: p.off })) });
 module.exports = { parse, sample, info, column };

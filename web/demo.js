@@ -153,6 +153,8 @@ function onText(m) {
     $('#ver').textContent = 'v' + m.demo;
     $('#src').textContent = (m.sources || []).map((s) => s.name + ': ' + (s.missing ? '없음' : (s.branch || '?') + ' ' + (s.commit || '') + (s.date ? ' (' + s.date + ')' : ''))).join('\n') + (m.python ? '' : '\nPython 3 없음: idrive7-apps 앱은 빌드할 수 없습니다');
     if (m.cluster) { geoNow = m.cluster; Cluster.geo(m.cluster); }
+    // (1.45.0: no drive log's screen without AK Cluster ADAS)
+    { const b = $('#viewSeg [data-v="replay"]'), there = (m.apps || []).indexOf('akakingj_cluster_adas') >= 0; b.hidden = !there; if (!there && View.mode === 'replay') View.set('presentation'); }
     S.apps = m.apps || []; S.order = Array.isArray(m.order) ? m.order : null; S.hidden = m.hidden || [];
     buildPicker(S.apps, S.titles);
     // (1.24.1) what serves one app only: shown while that app is there (data-needs: its ids, any of them)
@@ -1440,7 +1442,9 @@ function layout() {
   const vw = document.documentElement.clientWidth;
   const narrow = vw < 1000;
   document.body.classList.toggle('narrow', narrow);
-  const focus = View.focus;
+  // (1.45.0) the drive log's screen: the cluster large, room at the right for the figures
+  const rpView = View.mode === 'replay' && !View.focus, focus = View.focus || (rpView ? 'cluster' : '');
+  document.body.classList.toggle('rpview', rpView); $('#rpHead').hidden = $('#rpPanel').hidden = !rpView;
   document.body.classList.toggle('focus-display', !!focus);
   document.body.dataset.focus = focus;
   const presentation = View.mode === 'presentation' && !focus;
@@ -1450,8 +1454,9 @@ function layout() {
   View.tools(real || presentation);
   const m = $('#main'), cs = getComputedStyle(m), px = (k) => parseFloat(cs[k]) || 0;
   const g = $('#grid'), gs = getComputedStyle(g), gap = parseFloat(gs.columnGap) || 12, rgap = parseFloat(gs.rowGap) || 8;
-  const aw = m.getBoundingClientRect().width - px('paddingLeft') - px('paddingRight');
-  const bar = ($('#viewbar').offsetHeight || 0) + px('rowGap');
+  const aw = m.getBoundingClientRect().width - px('paddingLeft') - px('paddingRight') - (rpView && !narrow ? $('#rpPanel').offsetWidth + 14 : 0);
+  const bar = ($('#viewbar').offsetHeight || 0) + px('rowGap') + (rpView ? $('#rpHead').offsetHeight + px('rowGap') : 0);
+  if (rpView) document.body.style.setProperty('--rp-top', Math.round($('#rpHead').getBoundingClientRect().bottom + 10) + 'px');
   document.body.style.setProperty('--studio-drawer-top', Math.max(8, Math.min($('#viewbar').getBoundingClientRect().bottom + 10, window.innerHeight - 220)) + 'px');
   if (!presentation) { g.classList.remove('studio-no-hud','studio-only-hud','studio-only-seat'); g.style.removeProperty('--screen-max'); }
   if (focus) {
@@ -1548,7 +1553,7 @@ function layout() {
 const View = (() => {
   const KEY = 'mguStudio.view';
   let mode = 'presentation', focus = '', toolsShown = false;
-  try { const saved = localStorage.getItem(KEY); if (['real','presentation','grid'].includes(saved)) mode = saved; } catch (e) { /* default */ }
+  try { const saved = localStorage.getItem(KEY); if (['real','presentation','grid','replay'].includes(saved)) mode = saved; } catch (e) { /* default */ }
   const TOOLS = [['label.cv2', '#capCluster'], ['label.cv', '#capCluster'], ['#shotCluster', '#capCluster', '📷 계기판'], ['#shot', '#capStage', '📷 MGU']];
   const v = {
     get mode() { return mode; },
@@ -1564,7 +1569,7 @@ const View = (() => {
     },
     set(value) { mode = value; try { localStorage.setItem(KEY, mode); } catch (e) { /* this visit */ } segSync($('#viewSeg'), mode); v.setFocus(''); },
   };
-  seg($('#viewSeg'), [['real', '운전석'], ['presentation', '프리젠테이션'], ['grid', '나눠 보기']], v.set);
+  seg($('#viewSeg'), [['real', '운전석'], ['presentation', '프리젠테이션'], ['grid', '나눠 보기'], ['replay', '로그 재생']], v.set);
   segSync($('#viewSeg'), mode);
   $('#focusSelect').addEventListener('change', (e) => v.setFocus(e.target.value));
   return v;
@@ -1604,7 +1609,7 @@ Lights = makeLights({ $, el, send, car: Car });
 Hud = makeHud({ $ });
 MapView = makeMapView({ cv: $('#mapCv'), get: () => ({ v: Car.v || {}, x: Car.extra || {}, nav: Car.nav, world: Car.world, side: Car.side || null }) });
 requestAnimationFrame(mapLoop);
-const Replay = makeReplay({ $, el, send });
+const Replay = makeReplay({ $, el, send, view: View });
 Adas = makeAdas({ $, el, send, seg, segSync });
 Road = makeRoad({ $, el, send, seg, segSync });
 if (S.signs) Road.signs(S.signs);

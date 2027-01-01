@@ -11,6 +11,8 @@
 <main id="main">
   <!-- (1.40.0) MGU Studio's bar: how the page shows the car (presentation, driver's seat, set out), one display large, the settings -->
   <div class="cap" id="viewbar"><div class="studio-brand">MGU Studio <span id="ver" class="dim"></span></div><div class="seg2 studio-modes" id="viewSeg" aria-label="화면 모드"></div><span class="sp"></span><select id="focusSelect" aria-label="단일 화면 확대" title="확인할 화면만 크게 표시 · 전체로 돌아가면 기존 표시 상태 복원"><option value="">확대 보기</option><option value="hud">HUD 확대</option><option value="stage">MGU 확대</option><option value="cluster">계기판 확대</option><option value="seat">운전석 확대</option></select><span id="accReadout" class="demo-acc-readout" hidden aria-live="polite"></span><button id="pwrBtn" type="button" title="START/STOP: 시동 켜기 · 끄기 (끄고 30초 뒤 차량 슬립)">시동</button><span id="vbTools"></span><span id="conn" class="pill" aria-live="polite">연결 중</span><button id="studioSettings" type="button" aria-controls="panel" aria-expanded="false">설정</button></div>
+  <!-- (1.45.0) the drive log's own screen (replay.js): the file, the cluster large, this moment's figures; the bar at the foot -->
+  <div id="rpHead" hidden><button id="rpOpen" type="button" title="AK Cluster ADAS의 로그 파일(akakingj_cluster_adas-log.txt)을 골라 그 주행을 다시 재생합니다">로그 파일 열기</button><span id="rpName"></span><span id="rpNote" class="dim" aria-live="polite"></span><span class="sp"></span><span id="rpLess" class="dim"></span></div>
   <!-- the car as it sits: the HUD and the centre display above, the cluster and the driver's seat below -->
   <div id="grid">
     <div id="studioRoad" aria-hidden="true"></div>
@@ -140,6 +142,13 @@
     </div>
   </div>
 
+  <aside id="rpPanel" aria-label="이 순간의 값" hidden>
+    <div id="rpEmpty"><b>로그 파일을 열면 그 주행을 다시 재생합니다</b><p class="dim">AK Cluster ADAS 설정의 로그에서 받은 <code>akakingj_cluster_adas-log.txt</code> 파일을 고르세요. ADAS 0.4.1부터 됩니다. 파일은 이 PC의 메모리에만 두고 저장하지 않습니다.</p></div>
+    <div id="rpFacts" hidden><h3>길 비교 <span class="dim">앞쪽 거리별, 옆으로 간 정도</span></h3><table id="rpDiff"><thead><tr><th></th><th>10 m</th><th>35 m</th><th>50 m</th></tr></thead><tbody></tbody></table>
+    <p class="dim" id="rpKey"><i class="was"></i>차에서 그렸던 길 <i class="now"></i>지금 앱이 그리는 길<br>둘 다 앱이 그린 길이며, 실제 도로를 잰 값은 아닙니다.</p>
+    <h3>이 순간의 값</h3><div id="rpRows"></div>
+    <p class="dim" id="rpStep"></p></div>
+  </aside>
   <div id="legend">
     <span>마우스 = 터치</span>
     <span><kbd>휠</kbd> <kbd>[</kbd> <kbd>]</kbd> 다이얼 돌리기</span>
@@ -205,11 +214,6 @@
 <div class="row"><button id="adasApp" data-needs="akakingj_cluster_adas" title="AK Cluster ADAS 앱을 계기판에 켜고 자동 장면, 직선 차선, 조향 보조 녹색을 함께 켬">AK Cluster ADAS 보기</button></div>
 <div class="row" data-needs="akakingj_cluster_layouts"><button id="adasView" title="AK Cluster 앱: 가운데 창을 ADAS 페이지로, BC 버튼으로 페이지 넘기기 켬, 계기판에 표시">AK Cluster의 ADAS 페이지 보기</button></div>
 </section>
-<section data-tab="road"><div data-needs="akakingj_cluster_adas"><h2>운전 로그 재생</h2>
-<!-- (1.44.0) a log of AK Cluster ADAS driven again: the bar at the page's foot (replay.js) -->
-<div class="row"><button id="rpOpen" type="button" title="AK Cluster ADAS의 로그 파일(akakingj_cluster_adas-log.txt)을 골라 그 주행을 다시 재생합니다">로그 파일 열기</button></div>
-<div id="rpNote" class="dim" style="font-size:11px" aria-live="polite"></div>
-</div></section>
 <section data-tab="road"><h2>도로 · 경로 안내</h2>
 <div class="lbl">제한 속도</div><div class="seg2" id="limitSeg"></div>
 <div class="lbl">길 안내</div><div class="seg2" id="guideSeg"></div>
@@ -298,12 +302,13 @@
 <!-- (1.44.0) the drive log's player -->
 <input id="rpFile" type="file" accept=".txt,.log,text/plain" hidden>
 <aside id="rpBar" aria-label="운전 로그 재생" hidden>
-<div class="rpRow"><button id="rpPlay" type="button">재생</button><button id="rpBack" type="button">-10초</button><button id="rpOn" type="button">+10초</button><span id="rpRate" class="rpGroup"></span>
+<div class="rpRow"><button id="rpFirst" type="button">처음</button><button id="rpBack" type="button">-10초</button><button id="rpPlay" type="button">재생</button><button id="rpOn" type="button">+10초</button><span id="rpRate" class="rpGroup"></span><span id="rpFor"></span>
+<span class="rpGroup rpAb"><button id="rpA" type="button" title="지금 시각을 시작점으로">A 시작점</button><button id="rpB" type="button" title="지금 시각을 끝점으로">B 끝점</button><button id="rpLoop" type="button" title="A에서 B까지 되풀이합니다. 점이 없으면 지금 시각부터 5초">구간 반복</button><button id="rpAbOff" type="button" title="A · B 지우기" hidden>지우기</button></span>
 <label class="rpCheck" title="차에서 그려졌던 길을 주황색 점선으로 겹쳐 보여 줍니다"><input id="rpCmp" type="checkbox" checked> 차에서 그린 길 겹치기</label><span id="rpOff"></span>
-<span class="sp"></span><b id="rpTime">0:00</b><button id="rpOpen2" type="button">다른 로그</button><button id="rpClose" type="button">닫기</button></div>
-<canvas id="rpGraph" width="900" height="110" title="속도(km/h). 누르거나 끌면 그 시각으로 갑니다"></canvas>
+<span class="sp"></span><b id="rpTime">0:00</b><button id="rpClose" type="button" title="재생을 끝내고 재생 전 상태로 돌아갑니다">닫기</button></div>
+<canvas id="rpGraph" width="900" height="110" title="누르거나 끌면 그 시각으로 갑니다"></canvas>
+<div class="rpRow" id="rpMarks"><span class="dim">표시</span><span id="rpKinds" class="rpGroup"></span><button id="rpPrev" type="button" title="표시한 것 중 바로 앞의 지점으로">◀ 이전</button><button id="rpNext" type="button" title="표시한 것 중 다음 지점으로">다음 ▶</button></div>
 <div class="rpRow" id="rpPartsRow"><span class="dim">문제 지점</span><span id="rpParts" class="rpGroup"></span></div>
-<div class="rpRow dim rpFoot"><span id="rpName"></span><span class="sp"></span><span id="rpLess"></span></div>
 </aside>
 <script type="module" src="demo.js"></script>
 </body>
